@@ -26,6 +26,9 @@ export function createPreviewSource():CrmSource{
     const won=rows.find(r=>r.stage==='accepted')!;
     let plans:WorkPlan[]=[{opportunity_id:won.id,client_id:won.client.id,kind:'project',approval:'quote',approved_on:day(-2),origin:'Santiago Centro',destination:'Peñalolén',drive_minutes:45,planned_on:day(3),installed_on:null,updated_at:new Date().toISOString()}];
     let nextNumber=rows.length+1;
+    pendingIntake.push({...pendingIntake[0],id:'SVX-WEB-20261217-000001',received_at:new Date().toISOString(),initial_stage:'new',opportunity_id:null,
+      customer:{...pendingIntake[0].customer,name:'Solicitud web de ejemplo',email:'web@example.test',phone:'56912340000',bill:85000},
+      solar:{...pendingIntake[0].solar,owner:'',source:'solvexsolar.cl',channel:'website',form:'Solicitud web',stage:'Solicitud web',intent:'',value:0,service:'Hogar',spend:'$85.000 CLP',connection:'Sí',attachments:1,note:'Quiero evaluar paneles en mi casa.'}});
     const notes=new Map<string,CrmNote[]>([[rows[0].client.id,[{id:'demo-note-1',body:'Contacto de ejemplo: solicita evaluar paneles para su vivienda. Pedir la última cuenta de luz antes de preparar la propuesta.',created_at:day(-1)+'T15:00:00Z',author_id:'demo',author:{full_name:'Equipo de ejemplo'}}]]]);
     let tasks:CrmTask[]=rows.slice(0,4).map((row,i)=>({id:`10000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,client_id:row.client.id,title:['Llamar para conocer el consumo','Coordinar visita técnica','Preparar propuesta con batería','Revisar condiciones de instalación'][i],kind:i===1?'visit':i===2?'proposal':'call',due_on:i===0?day(-1):day(0),priority:i===0?'high':'normal',details:'Tarea de ejemplo para revisar la agenda.',status:'pending',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),updated_by:'demo',completed_at:null,client:row.client}));
     const trashed=new Set<string>();

@@ -2,6 +2,16 @@ import {protectedApi} from '@/lib/supabase/api';
 import {requireMember,checkOrigin,privateHeaders,AccessError,databaseError} from '@/lib/supabase/server';
 import {decisionSchema} from '@/lib/crm-intake';
 
+// Refresh just the caller's unresolved reviews, without reloading quotes or open forms.
+export async function GET(){return protectedApi(async()=>{
+ const {db,user}=await requireMember(true);
+ const {data,error}=await db.from('crm_intake')
+  .select('id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage')
+  .eq('reviewer_id',user.id).is('resolution',null).order('received_at',{ascending:false}).limit(501);
+ if(error)databaseError(error);
+ return Response.json({reviewer:user.id,items:data&&data.length<=500?data:null},{headers:privateHeaders});
+})}
+
 export async function POST(request:Request){return protectedApi(async()=>{
  checkOrigin(request);
  const {db}=await requireMember(true);

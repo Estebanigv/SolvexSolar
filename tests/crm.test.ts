@@ -59,7 +59,7 @@ assert.equal(crmOwnershipNotice(clients[0],''),null,'Unknown identity never gues
 assert.equal(filterCrmEntries(entries,'','sales-a',false).every(e=>e.client.owner_id==='sales-a'),true,'My leads uses the assigned client owner');
 assert.equal(filterCrmEntries(entries,'','admin-without-leads',false).length,0,'Admin without personal leads gets an empty personal portfolio');
 
-import {attachIntake,decisionSchema,intakeRows,channelOf,type Intake} from '../lib/crm-intake';
+import {fromWebsite,intakeSearch,attachIntake,decisionSchema,intakeRows,channelOf,type Intake} from '../lib/crm-intake';
 const sample:Intake={id:'one',customer,client_id:'b',opportunity_id:'external',resolution:'created',reason:null,initial_stage:'prequote',received_at:'2026-09-01T12:00:00Z',solar:{source:'Publicidad',channel:'instagram',spend:'120 a 180',site:'Casa',intent:'',stage:'Precotización',value:987654,state:'open',owner:'',note:'',form:'',campaign:'',content:'',ad:'',loss:'',tags:[],invalidWhatsapp:false}};
 const attached=attachIntake(entries,[sample,{...sample,id:'two',client_id:'a',resolution:'linked'}]);
 const migrated=attached.find(e=>e.id==='b')!;
@@ -74,3 +74,17 @@ assert.equal(attachIntake(tracked,[sample]).find(e=>e.id==='b')!.stage,'no_answe
 assert.equal(decisionSchema.safeParse({item:'x',decision:'created',target:null}).success,false);
 assert.equal(decisionSchema.safeParse({item:'x',decision:'linked',target:id}).success,true);
 for(const status of ['retry','sizing','bill','credit','deferred','prequote'])assert.equal(leadFollowupSchema.safeParse({client_id:id,status,next_contact:null,expected:null}).success,true);
+const incoming:Intake={...sample,id:'SVX-WEB-20261217-0F0001',customer:{...customer,phone:'56988887777',bill:85000},
+ received_at:'2026-12-17T17:55:00Z',resolution:null,client_id:null,reason:'unassigned',opportunity_id:null,
+ initial_stage:'new',solar:{...sample.solar,channel:'website',service:'Hogar',stage:'Solicitud web',attachments:1}};
+assert.ok(fromWebsite(incoming)&&!fromWebsite(sample));
+assert.ok(intakeSearch(incoming,'+56 9 8888 7777')&&intakeSearch(incoming,'0f0001'));
+const updated=attachIntake(entries,[sample,{...incoming,resolution:'linked',client_id:'b'}]);
+const linked=updated.find(e=>e.id==='b')!;
+assert.equal(linked.intake?.[0].id,incoming.id);
+assert.equal(linked.stage,'prequote');
+assert.equal(channelOf(linked),'website');
+assert.equal(filterCrmEntries(updated,'9 8888 7777','',false)[0].id,'b');
+assert.equal(filterCrmEntries(updated,'SVX-WEB-20261217-0F0001','',false)[0].id,'b');
+assert.equal(intakeRows(entries,[incoming])[0].entry,undefined);
+assert.equal(intakeRows(entries,[incoming])[0].item.customer.bill,85000);

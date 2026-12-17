@@ -197,3 +197,19 @@
  .crm-command .crm-create{font-size:12px;padding:6px;gap:3px}
  .deal-quote button{min-height:44px}
 }
+.intake-tabs,.site-summary,.web-inbox-alert,.web-inbox-alert span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.intake-tabs button{border:1px solid var(--line);padding:8px 10px;min-height:40px;border-radius:9px;font-size:13px;font-weight:600}
+.intake-tabs strong{margin-left:4px;font-variant-numeric:tabular-nums}
+.intake-tabs button:hover{background:#edf4f2}
+.intake-tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.site-summary,.web-inbox-alert{padding:15px var(--gutter);background:#eaf6ef;color:#155540;font-size:13px;gap:8px 24px}
+.web-inbox-alert{width:100%;justify-content:space-between;text-align:left}
+.web-inbox-alert span{font-weight:600}
+.web-inbox-alert:hover{background:#d6f2df}
+.crm-sales .solar-filters[data-web=true]{grid-template-columns:1fr}
+.solar-info dd{overflow-wrap:anywhere;white-space:pre-wrap}
+@container cartera (max-width:950px){
+ .solar-heading{flex-wrap:wrap}
+ .intake-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .intake-tabs button{padding:6px;font-size:12px}
+}

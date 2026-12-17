@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {ArrowUpRight,ChevronRight} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {intakeMatches,intakeRows,investment,sourceStages,type Intake} from '@/lib/crm-intake';
+import {fromWebsite,intakeSearch,intakeMatches,intakeRows,investment,sourceStages,type Intake} from '@/lib/crm-intake';
 import {crmStages,type CrmEntry,type CrmClient} from '@/lib/crm';
 import {contactSources} from '@/lib/crm-work';
 import {clientRef,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -14,20 +14,25 @@ import type {CrmTeamMember} from '@/lib/crm-assignment';
 const original=(r:Intake)=>r.solar.stage||'Sin oportunidad';
 const stateNames:Record<string,string>={open:'Abierta',lost:'Perdida',abandoned:'Abandonada',won:'Ganada'};
 export function SolarInfo({item:r}:{item:Intake}){
- const s=r.solar;
+ const s=r.solar,web=fromWebsite(r);
  const values=[
+  ...(web?[
+   ['Referencia',r.id],['Servicio solicitado',s.service],['Conexión eléctrica',s.connection],
+   ['Boletas adjuntas',s.attachments?s.attachments+' en el correo de la solicitud':'Sin adjuntos'],
+   ['Página de entrada',s.landing],['Medio',s.medium],
+  ]:[]),
   ['Contacto original',r.customer.name],['Teléfono',r.customer.phone],['Correo',r.customer.email],['Ingreso original',quoteTimestamp(r.received_at)],['Ejecutivo original',s.owner||'Sin ejecutivo'],
   ['Etapa original',original(r)],['Estado original',stateNames[s.state]],['Monto de referencia',s.value?money(s.value):''],
   ['Motivo de pérdida',s.loss],['Gasto mensual',s.spend],['Instalación',s.site],['Inversión',s.intent],
   ['Ubicación',[r.customer.commune,r.customer.region].filter(Boolean).join(', ')],
-  ['Origen',[contactSources[s.channel],s.form].filter(Boolean).join(' · ')],['Campaña',s.campaign],['Contenido',s.content],['Anuncio',s.ad],
-  ['Etiquetas',s.tags.join(', ')],['Última nota visible',s.note],
+  ['Origen',[contactSources[s.channel],s.form].filter(Boolean).join(' · ')],['Campaña',s.campaign],['Contenido',s.content],[web?'Fuente de campaña':'Anuncio',s.ad],
+  ['Etiquetas',s.tags.join(', ')],[web?'Mensaje del cliente':'Última nota visible',s.note],
  ];
  return <section className="crm-detail-section solar-info">
-  <h3>Ficha solar de ingreso</h3>
+  <h3>{web?'Solicitud de solvexsolar.cl':'Ficha solar de ingreso'}</h3>
   {s.invalidWhatsapp&&<p role="status">Número de WhatsApp marcado como inválido. Verifica el teléfono antes de contactar.</p>}
   <dl>{values.filter(([,v])=>v).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  {r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Consultar origen en LaunchPro (requiere acceso) <ArrowUpRight size={15}/></a>}
+  {web||r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Consultar origen en LaunchPro (requiere acceso) <ArrowUpRight size={15}/></a>}
  </section>
 }
 
@@ -61,7 +66,7 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
     <option value="">Seleccionar…</option>
     {action==='linked'?sorted.map(c=><option key={c.id} value={c.id}>{matches.includes(c)?'★ ':''}{clientRef(c.crm_number)} · {c.details.name} · {c.details.phone} · {c.details.email}</option>):team.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
    </select></label>}
-   <p className="crm-field-help">{action==='linked'?'Se conservan el responsable, las cotizaciones y la etapa de Solvex.':action==='created'?'Etapa inicial · '+crmStages[item.initial_stage]:'Saldrá de la bandeja y se conservará en el respaldo de importación.'}</p>
+   <p className="crm-field-help">{action==='linked'?'Se conservan el responsable, las cotizaciones y la etapa de Solvex.':action==='created'?'Etapa inicial · '+crmStages[item.initial_stage]:'Saldrá de la bandeja y se conservará como registro archivado.'}</p>
    {error&&<p role="alert" className="crm-error">{error}</p>}
    <div className="crm-actions"><Button variant="outline" disabled={busy} onClick={close}>Cancelar</Button><Button disabled={busy||!source.resolveIntake||(!target&&action!=='archived')} onClick={()=>void submit()}>{busy?'Procesando…':action==='linked'?'Confirmar vínculo':action==='created'?'Crear y asignar':'Confirmar archivo'}</Button></div>
   </div>
@@ -70,30 +75,38 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
 }
 
 export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Props){
- const [scope,setScope]=useState(pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
+ const webCount=pending.filter(fromWebsite).length;
+ const [scope,setScope]=useState(webCount?'web':pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
  const [review,setReview]=useState<Intake|null>(null),[message,setMessage]=useState('');
  const rows=intakeRows(entries,pending);
- const clean=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const inScope=rows.filter(({item:r})=>(scope==='all'||(scope==='review'?!r.resolution:!!r.resolution))&&(!intent||investment(r)===intent)&&(!channel||r.solar.channel===channel)&&clean([r.customer.name,r.customer.phone,r.customer.email,r.customer.commune,r.solar.owner,r.solar.campaign].join(' ')).includes(clean(query.trim())));
+ const tabs:[string,string,number][]=[['web','Web por asignar',webCount],['review','Mi revisión',pending.length-webCount],['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
+ function chooseTab(id:string){setScope(id);setStep('');setQuery('');setIntent('');setChannel('');setMessage('')}
+ const inScope=rows.filter(({item:r})=>
+  (scope==='all'||(scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')))&&
+  (!intent||investment(r)===intent)&&(!channel||r.solar.channel===channel)&&intakeSearch(r,query));
  const filtered=inScope.filter(({item})=>!step||original(item)===step);
- const stages=[...sourceStages,'Sin oportunidad'].map(name=>({name,count:inScope.filter(({item})=>original(item)===name).length})).filter(s=>s.count);
+ const stages=[...new Set([...sourceStages,...inScope.map(({item})=>original(item))])].map(name=>({name,count:inScope.filter(({item})=>original(item)===name).length})).filter(s=>s.count);
  const max=Math.max(1,...stages.map(s=>s.count));
  const clients=[...new Map(allClients.map(c=>[c.id,c])).values()];
  const totals=filtered.map(r=>r.item);
  return <div className="solar-panel">
-  <div className="solar-heading"><div><h3>Captación solar</h3><p>Compara la etapa de ingreso con el seguimiento actual en Solvex.</p></div>
-   <div className="crm-view">{[['all','Todo',rows.length],['linked','En cartera',rows.length-pending.length],['review','Mi revisión',pending.length]].map(([v,label,n])=><button key={v} aria-pressed={scope===v} onClick={()=>{setScope(String(v));setStep('');setQuery('');setIntent('');setChannel('')}}>{label} · {n}</button>)}</div></div>
+  <div className="solar-heading"><div><h3>Captación solar</h3><p>Revisa cada solicitud antes de vincularla o asignarla al equipo.</p></div>
+   <div className="intake-tabs" role="group" aria-label="Bandejas de captación">{tabs.map(([id,label,n])=><button key={id} aria-pressed={scope===id} onClick={()=>chooseTab(id)}>{label} <strong>{n}</strong></button>)}</div></div>
   {message&&<p role="status">{message}</p>}
-  <div className="crm-metrics">
+  {scope==='web'?<div className="site-summary">
+   <strong>{webCount===0?'Sin solicitudes web pendientes':webCount===1?'1 solicitud web pendiente':webCount+' solicitudes web pendientes'}</strong>
+   <span>{pending.filter(r=>fromWebsite(r)&&r.reason==='match').length} con posibles coincidencias</span>
+   <span>{pending.filter(r=>fromWebsite(r)&&r.solar.attachments).length} con boletas en el correo</span>
+  </div>:<div className="crm-metrics">
    <div><span>Contactos</span><strong>{totals.length}</strong><small>{totals.filter(r=>r.opportunity_id).length} con oportunidad</small></div>
    <div><span>Listos para invertir</span><strong>{totals.filter(r=>investment(r)==='Listo para invertir').length}</strong><small>Según el formulario</small></div>
    <div><span>Buscan financiamiento</span><strong>{totals.filter(r=>investment(r)==='Busca financiamiento').length}</strong><small>Consultan alternativas de pago</small></div>
    <div><span>Valor histórico</span><strong>{money(totals.reduce((sum,r)=>sum+r.solar.value,0))}</strong><small>Incluye oportunidades cerradas</small></div>
-  </div>
-  <div className="solar-filters">
-   <input aria-label="Buscar en captación" placeholder="Cliente, teléfono, comuna o campaña" value={query} onChange={e=>{setQuery(e.target.value);setStep('')}}/>
-   <select aria-label="Origen de ingreso" value={channel} onChange={e=>{setChannel(e.target.value);setStep('')}}><option value="">Todos los orígenes</option>{[...new Set(rows.map(r=>r.item.solar.channel))].map(k=><option key={k} value={k}>{contactSources[k]}</option>)}</select>
-   <select aria-label="Intención de compra" value={intent} onChange={e=>{setIntent(e.target.value);setStep('')}}><option value="">Toda intención de compra</option>{[...new Set(rows.map(r=>investment(r.item)))].map(k=><option key={k}>{k}</option>)}</select>
+  </div>}
+  <div className="solar-filters" data-web={scope==='web'}>
+   <input aria-label="Buscar en captación" placeholder="Cliente, referencia, teléfono o comuna" value={query} onChange={e=>{setQuery(e.target.value);setStep('')}}/>
+   {scope!=='web'&&<><select aria-label="Origen de ingreso" value={channel} onChange={e=>{setChannel(e.target.value);setStep('')}}><option value="">Todos los orígenes</option>{[...new Set(rows.map(r=>r.item.solar.channel))].map(k=><option key={k} value={k}>{contactSources[k]}</option>)}</select>
+   <select aria-label="Intención de compra" value={intent} onChange={e=>{setIntent(e.target.value);setStep('')}}><option value="">Toda intención de compra</option>{[...new Set(rows.map(r=>investment(r.item)))].map(k=><option key={k}>{k}</option>)}</select></>}
   </div>
   <div className="solar-grid">
    <aside><h4>Etapa de origen</h4>
@@ -104,10 +117,10 @@ export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Pro
    <div className="solar-columns"><span>Contacto</span><span>Ingreso original</span><span>Estado en Solvex</span></div>
    {filtered.map(({item:r,entry})=><button key={r.id} onClick={()=>entry?onOpen(entry):setReview(r)}>
     <span><b>{r.customer.name==='User'?'Sin nombre':r.customer.name}</b><small>{r.customer.commune||r.customer.phone} · {contactSources[r.solar.channel]}</small></span>
-    <span>{original(r)}<small>{r.solar.spend||'Gasto sin informar'}</small></span>
-    <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:'Revisar caso'}</small></span><ChevronRight size={16}/>
+    <span>{fromWebsite(r)?quoteTimestamp(r.received_at):original(r)}<small>{fromWebsite(r)?r.id+' · ':''}{r.solar.spend||'Gasto sin informar'}</small></span>
+    <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:fromWebsite(r)?r.solar.service||r.solar.site:'Revisar caso'}</small></span><ChevronRight size={16}/>
    </button>)}
-   {!filtered.length&&<p className="crm-empty">No hay contactos en esta selección.</p>}
+   {!filtered.length&&<p className="crm-empty">{query||step||intent||channel?'Sin coincidencias con los filtros actuales.':scope==='web'?'Las nuevas solicitudes del sitio aparecerán aquí para su revisión.':'No hay contactos en esta selección.'}</p>}
    </div>
   </div>
   {review&&<Review item={review} clients={clients} source={source} close={()=>setReview(null)} done={()=>{setReview(null);setStep('');setMessage('Caso resuelto.');void refresh().then(ok=>{if(!ok)setMessage('Caso resuelto. Actualiza el CRM para ver los cambios.')})}}/>}

@@ -81,6 +81,16 @@ export const closedCrmEntry=(entry:CrmEntry)=>entry.stage==='accepted'||entry.st
 export const contactDue=(entry:CrmEntry,today=chileDate())=>!closedCrmEntry(entry)&&!!entry.nextContact&&entry.nextContact<=today;
 export function filterCrmEntries(entries:CrmEntry[],search:string,owner:string,due:boolean,today=chileDate()){
   const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
-  const query=normalize(search.trim());
-  return entries.filter(e=>(!owner||e.client.owner_id===owner)&&(!due||contactDue(e,today))&&normalize([e.client.details.name,e.client.details.email,e.client.details.phone,e.client.details.commune,e.folio,...(e.intake??[]).flatMap(r=>[r.solar.stage,r.solar.site,r.solar.intent,r.solar.campaign,r.solar.source,r.customer.commune,r.customer.email,r.customer.phone]),clientRef(e.client.crm_number),...e.contactProfile?.tags??[]].join(' ')).includes(query));
+  const query=normalize(search.trim()),digits=query.replace(/\D/g,'');
+  const byPhone=digits.length>=4&&/^[+\d ().-]+$/.test(query);
+  return entries.filter(e=>{
+    if(owner&&e.client.owner_id!==owner||due&&!contactDue(e,today))return false;
+    if(!query)return true;
+    const customer=e.client.details,records=e.intake??[];
+    if(byPhone&&[customer.phone,...records.map(r=>r.customer.phone)].some(phone=>phone.replace(/\D/g,'').includes(digits)))return true;
+    return normalize([customer.name,customer.email,customer.phone,customer.commune,e.folio,
+      ...records.flatMap(r=>[r.id,r.solar.service,r.solar.stage,r.solar.site,r.solar.intent,r.solar.campaign,
+        r.solar.source,r.customer.name,r.customer.commune,r.customer.email,r.customer.phone]),
+      clientRef(e.client.crm_number),...e.contactProfile?.tags??[]].join(' ')).includes(query);
+  });
 }

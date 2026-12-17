@@ -1,0 +1,5 @@
+solvex-private/config.php
+solvex-private/var/
+tests/runtime/
+*.log
+solvex-private/crm-key.php
