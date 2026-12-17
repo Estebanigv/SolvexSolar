@@ -1,0 +1,199 @@
+.page-heading[data-commercial=true]{padding:16px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-direction:row}
+.page-heading[data-commercial=true] .heading-sub{display:none}
+.page-heading[data-commercial=true] h1{font-size:clamp(20px,2.2vw,28px);letter-spacing:-.035em}
+.page-heading[data-commercial=true] .quote-heading-actions{width:auto;display:flex}
+.crm-sales{--ink:#0a3743;--line:#dce6e8;--muted:#526d78;--green:#166752;--pale:#f3f7f7;--lime:#c5df65;--gutter:20px;color:var(--ink);border-color:#cbdadd;border-radius:14px;box-shadow:0 3px 16px #12364206;container:cartera / inline-size}
+.crm-sales button:not(:disabled){cursor:pointer}
+.crm-sales :is(button,a,select):focus-visible{outline-offset:-3px}
+.crm-command,.team-select,.deal-tools,.deal-rail,.rail-desktop,.rail-mobile,.deal-views,.deal-segments,.deal-links,.deal footer,.deal footer button,.deal-meta,.deal-age,.deal-place,.deal-tags,.deal-next,.deal-filter{display:flex;align-items:center;gap:8px;min-width:0}
+.crm-command{justify-content:space-between;padding:14px var(--gutter) 6px}
+.crm-command>.crm-actions{flex-wrap:nowrap;gap:6px}
+.crm-command .crm-create,.deal-quote>button{background:var(--lime,#c5df65);color:#113e40;font-weight:750;border:1px solid #b7d453;box-shadow:none}
+.crm-command .crm-create:hover,.deal-quote>button:hover{background:#b6d453;color:#103740}
+.team-select select,.deal-filter,.team-select button,.deal-rail :is(select,button){border-radius:8px;border:1px solid var(--line);background:white;min-height:36px;padding:0 11px;color:var(--ink);font-size:13px;font-weight:600;min-width:0}
+.team-select select{max-width:245px;background:var(--pale)}
+.team-select button{white-space:nowrap}
+.team-select button[aria-pressed=true],.deal-filter[aria-expanded=true]{color:var(--green);border-color:#73a795;background:#e7f4ee}
+.crm-sales .crm-area-nav{gap:24px;padding:0 var(--gutter);flex-wrap:nowrap;scrollbar-width:none}
+.crm-sales .crm-area-nav button{white-space:nowrap;min-height:44px;padding:12px 0;font-size:13px}
+.crm-sales .crm-area-nav button[aria-current=page]{color:var(--green);border-bottom:3px solid currentColor}
+.crm-sales .crm-area-nav button:nth-child(2) span{background:#fff1d8;color:#875111}
+.crm-sales .crm-feedback{margin:10px var(--gutter)}
+.deal-summary{display:grid;grid-template-columns:1fr 1.4fr 1fr 1.1fr;border-bottom:1px solid var(--line);background:#f8fbfa}
+.deal-summary>*{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;align-items:center;padding:15px var(--gutter);text-align:left;min-width:0}
+.deal-summary>*+*{border-left:1px solid var(--line)}
+.deal-summary svg{grid-row:span 2;color:#297563;background:#def0e8;box-sizing:content-box;padding:9px;width:18px;height:18px;border-radius:11px}
+.deal-summary>:nth-child(2) svg{color:#305d83;background:#e3eef6}
+.deal-summary>:nth-child(3) svg{color:#6f6231;background:#f5efcf}
+.deal-summary>:last-child svg{color:#a05032;background:#fbe9df}
+.deal-summary span{color:var(--muted);font-size:12px;font-weight:550}
+.deal-summary strong{font-size:clamp(18px,2.1cqw,25px);line-height:1.35;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.deal-summary button:hover,.deal-summary button[aria-pressed=true]{background:#fcf0e4}
+.deal-tools{padding:14px var(--gutter) 8px;gap:10px}
+.deal-tools .crm-search{height:40px;min-width:0;border-color:#cedde0;flex:1}
+.deal-tools .crm-search input{font-size:13px}
+.deal-tools .crm-view button{min-height:34px;font-size:13px;padding:7px 12px}
+.deal-filter{min-height:40px;border-color:#cedde0}
+.crm-sales .crm-extra-filters{padding:12px var(--gutter);background:var(--pale);gap:10px}
+.crm-sales .crm-extra-filters[data-open=false]{display:none}
+.crm-sales .crm-extra-filters label{margin:0;font-size:12px}
+.crm-sales .crm-extra-filters select{background:white;min-height:38px}
+.crm-sales .crm-extra-filters input{accent-color:var(--green);height:17px;width:17px}
+.deal-views{padding:0 var(--gutter) 10px;justify-content:space-between;flex-wrap:wrap}
+.deal-segments{flex-wrap:wrap;gap:6px}
+.deal-segments button,.deal-segments select,.deal-clear{display:flex;align-items:center;gap:6px;min-height:34px;padding:5px 9px;border-radius:7px;font-size:12px;color:var(--muted);font-weight:600}
+.deal-segments strong{border-radius:5px;color:var(--ink);background:#eaf0f1;padding:1px 6px;font-size:11px}
+.deal-segments button:hover,.deal-segments select:hover,.deal-rail button:not(:disabled):hover,.team-select button:hover{background:#edf4f2}
+.deal-segments button[aria-pressed=true],.deal-segments select[data-active=true]{background:var(--ink);color:white}
+.deal-segments button[aria-pressed=true] strong{background:#ffffff25;color:white}
+.deal-segments select{max-width:125px;cursor:pointer}
+.deal-segments select[data-active=true]{max-width:100%}
+.deal-clear{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.deal-explain{padding:0 var(--gutter) 12px;color:var(--muted);font-size:13px}
+.deal-rail{padding:8px var(--gutter) 0;justify-content:space-between;background:#edf3f4;border-top:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600}
+.rail-mobile{display:none}
+.rail-desktop button:disabled,.rail-mobile button:disabled{opacity:.45}
+.deal-rail button{display:grid;place-items:center;padding:0 8px;min-height:32px}
+.deal-rail select{font-size:12px;min-height:32px;max-width:132px}
+.crm-sales .crm-board{background:#edf3f4;padding:0 18px 24px;scroll-padding:18px;scrollbar-width:none;border-top:0;min-height:235px}
+.crm-sales .crm-board::-webkit-scrollbar{display:none}
+.crm-sales .crm-column{flex-basis:clamp(260px,calc((100% - 42px)/4),340px);padding-top:12px}
+.crm-sales .crm-column>header{border:0;padding:0 1px 11px;margin:0}
+.crm-sales .crm-column>header div{gap:7px}
+.crm-sales .crm-column>header i{width:9px;height:9px;box-shadow:0 0 0 3px color-mix(in srgb,var(--stage-color) 15%,transparent)}
+.crm-sales .crm-column>header span{margin-left:2px;font-weight:700;background:#dbe6e9;color:#2c505e}
+.crm-sales .crm-column>header p{margin-top:2px;padding-left:16px}
+.crm-sales .crm-column[data-stage=new]{--stage-color:#16866d}
+.crm-sales .crm-column[data-stage=no_answer]{--stage-color:#c87535}
+.crm-sales .crm-column[data-stage=visit]{--stage-color:#7865b3}
+.crm-sales .crm-column[data-stage=negotiation]{--stage-color:#377cb8}
+.deal{background:white;border-radius:12px;border:1px solid #d6e1e4;box-shadow:0 2px 4px #103d4606;min-width:0;overflow:hidden}
+.deal:hover,.deal:focus-within{border-color:#83b2a5;box-shadow:0 3px 10px #0e514311}
+.deal-body{display:block;text-align:left;width:100%;padding:13px 14px 11px}
+.deal-meta,.deal-age,.deal-place{font-size:11px;line-height:1.45;color:var(--muted);gap:5px}
+.deal-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere;font-size:10.5px;font-weight:650;margin-bottom:8px}
+.deal-meta .deal-age{margin-left:auto;font-weight:500}
+.deal-name,.deal-value{display:block;font-size:16px;font-weight:750;line-height:1.3;letter-spacing:-.025em;overflow-wrap:anywhere}
+.deal-place{font-size:12px;margin-top:4px}
+.deal-value{color:var(--green);margin-top:6px}
+.deal-tags{flex-wrap:wrap;gap:4px;margin-top:9px;font-size:11px;font-weight:550;color:#415e6c}
+.deal-tags:empty,.deal-links:empty{display:none}
+.deal-tags>*{padding:3px 6px;background:#edf3f6;border-radius:5px;overflow-wrap:anywhere}
+.deal-tags b{background:#fef0d5;color:#8b4b12}
+.deal-next{margin-top:10px;gap:6px;font-size:12px;color:#546b78;line-height:1.4;white-space:normal}
+.deal-next svg{flex:none}
+.deal-next[data-tone=alert]{color:#944520;background:#fff0e5;font-weight:600;padding:7px 8px;border-radius:6px;display:grid;grid-template-columns:14px 1fr}
+.deal-next small{grid-column:2}
+.deal-next[data-tone=upcoming]{color:#116551}
+.deal footer{border-top:1px solid #e6edef;padding:5px 8px 5px 12px;gap:4px;flex-wrap:wrap}
+.deal footer .crm-owner-badge{background:transparent;border:0;color:var(--muted);padding:0;gap:5px;font-size:11px;min-width:0;flex:1 1 65px;min-height:32px}
+.deal footer .crm-owner-badge strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deal-links{gap:1px}
+.deal-links a,.deal footer button{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;font-size:12px;border-radius:7px;color:var(--green);font-weight:700}
+.deal footer button{padding:0 6px;gap:3px;background:#e7f4ed}
+.deal footer button:disabled{opacity:.55}
+.deal-links a:hover,.deal footer button:not(:disabled):hover{background:#d9ede4}
+.crm-sales .crm-table td{padding:12px 15px;white-space:normal;overflow-wrap:anywhere}
+.crm-sales .crm-table td .deal-next{margin:0}
+.crm-sales .crm-table .deal-age{margin-top:4px}
+.crm-sales .crm-table tr:hover{background:#f6faf9}
+.crm-sales .crm-table .crm-stage-badge{display:inline-block}
+.crm-sales .crm-table th{padding:13px 15px}
+.crm-sales .crm-table td:nth-child(3){overflow-wrap:normal}
+.crm-sales .crm-contacts td:nth-child(3){overflow-wrap:anywhere}
+.solar-columns{display:grid;grid-template-columns:1.15fr 1fr .9fr 16px;gap:16px;padding:10px 16px;background:#eff5f5;color:#435e69;font-weight:650;font-size:12px}
+.deal-management{margin-top:16px}
+.deal-management summary{cursor:pointer;font-size:13px;font-weight:700;color:#146452}
+.deal-quote{margin-top:14px}
+.deal-quote>button{width:100%}
+.crm-profile-sidebar .crm-contact-links a{min-height:38px}
+.crm-detail-dialog .deal-follow{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.deal-follow>:not(label),.deal-follow label:first-of-type,.deal-follow label:has(textarea){grid-column:1/-1}
+.deal-follow h3{margin-bottom:0}
+.crm-detail-dialog .crm-detail-tabs{position:sticky;top:-28px;z-index:2;background:white}
+.crm-detail-dialog .crm-timing{gap:6px}
+.crm-detail-dialog .crm-profile-layout{min-height:0}
+.crm-detail-dialog .crm-detail-section:last-child{border-bottom:0}
+.crm-detail-dialog .crm-form :is(select,input,textarea){min-width:0}
+.crm-sales .solar-info dd,.solar-info dd{margin:0}
+.crm-sales .solar-grid aside button{min-height:42px}
+.crm-sales .solar-list button:hover,.crm-sales .crm-task-row:hover{background:#f3f8f6}
+.mobile-areas,.mobile-smart{display:none}
+.crm-detail-dialog,.crm-dialog,.crm-sales .crm-table-wrap{scrollbar-width:thin;scrollbar-color:#b8cdd1 transparent}
+@container cartera (min-width:850px) and (max-width:1120px){
+ .crm-sales .crm-column{flex-basis:calc((100% - 28px)/3)}
+}
+@container cartera (max-width:950px){
+ .deal-summary>*{padding:13px 16px;gap:2px 7px}
+ .deal-summary svg{width:15px;height:15px;padding:7px}
+ .crm-sales .crm-area-nav{gap:18px}
+ .crm-sales .crm-table td,.crm-sales .crm-table th{padding:10px}
+ .solar-columns{display:none}
+ .crm-sales .solar-grid{grid-template-columns:minmax(0,1fr)}
+ .crm-sales .solar-grid aside{display:flex;overflow:auto;gap:6px;scrollbar-width:none}
+ .crm-sales .solar-grid aside :is(h4,i){display:none}
+ .crm-sales .solar-grid aside button{width:auto;flex:none;white-space:nowrap}
+}
+@container cartera (max-width:800px){
+ .deal-summary svg{display:none}
+ .deal-summary>*{display:flex;align-items:start;flex-direction:column}
+ .deal-summary span{font-size:11px}
+ .deal-segments{gap:3px}
+ .deal-tools .crm-view span{display:none}
+ .deal-tools .crm-view button{justify-content:center}
+ .team-select button{display:none}
+}
+@media(max-width:700px){
+ .page-heading[data-commercial=true]{padding:12px 0}
+ .page-heading[data-commercial=true] .workspace-panel-button{min-height:40px;font-size:12px;padding:0 9px}
+ .crm-sales{--gutter:12px}
+ .crm-sales .crm-table td{padding:0}
+ .crm-detail-dialog .crm-detail-tabs{top:-20px}
+ .crm-detail-dialog .crm-profile-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ .crm-detail-dialog .crm-profile-sidebar{border:0;padding:0}
+ .crm-detail-dialog .crm-detail-section{padding:12px 0}
+ .crm-detail-dialog .deal-follow{grid-template-columns:minmax(0,1fr)}
+ .crm-detail-dialog .crm-contact-links a{flex:1;justify-content:center;min-height:42px}
+ .deal-rail>span,.rail-desktop{display:none}
+ .rail-mobile{display:flex;flex:1}
+ .rail-mobile select{max-width:none;flex:1}
+ .deal-rail button{height:44px;width:44px}
+ .crm-sales .crm-board{padding:0 12px 16px}
+ .deal-links a,.deal footer button{min-height:42px;min-width:38px}
+ .deal-name{font-size:17px}
+ .deal-next,.deal-place{font-size:13px}
+ .crm-sales .crm-column>header{display:none}
+ .crm-sales .crm-table tbody{padding:4px 12px 14px}
+ .crm-sales .crm-table tr{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .crm-sales .crm-table td:first-child,.crm-sales .crm-table td:nth-child(n+3){grid-column:1/-1}
+ .crm-sales .crm-table td:nth-child(2){max-width:130px}
+}
+@container cartera (max-width:600px){
+ .crm-command{padding:10px var(--gutter) 0}
+ .crm-command button{min-height:42px;padding-inline:9px}
+ .team-select select{width:100%;padding-inline:6px;font-size:13px!important}
+ .crm-sales .crm-area-nav,.deal-segments{display:none}
+ .mobile-areas{display:flex;gap:8px;padding:10px var(--gutter)}
+ .mobile-areas select,.mobile-smart{display:block;flex:1;min-width:0;border-radius:8px;padding:0 9px;height:42px;font-weight:600;color:var(--ink);background:#edf4f2;font-size:13px}
+ .mobile-areas button{font-size:12px;background:#fff1d8;color:#875111;border-radius:8px;padding:0 10px;font-weight:650}
+ .mobile-smart{background:var(--ink);color:white}
+ .deal-clear{white-space:nowrap}
+ .deal-summary{grid-template-columns:1fr 1.25fr}
+ .deal-summary>*{padding:9px 12px}
+ .deal-summary>:nth-child(3){border-left:0}
+ .deal-summary>:nth-child(n+3){border-top:1px solid var(--line)}
+ .deal-summary strong{font-size:18px;overflow-wrap:anywhere}
+ .deal-tools{flex-wrap:wrap;gap:7px;padding-block:10px 4px}
+ .deal-tools .crm-search{flex:1 1 100%;height:43px}
+ .deal-tools .crm-view{margin-left:auto}
+ .deal-tools .crm-view span{display:block;font-size:12px}
+ .deal-tools .crm-view button{padding:5px 8px;min-height:38px}
+ .deal-filter{font-size:12px;padding-inline:8px}
+ .deal-views{padding-bottom:5px}
+}
+@container cartera (max-width:360px){
+ .deal-tools .crm-view span{display:none}
+ .crm-command .crm-actions button:first-child{display:inline-flex;padding:5px}
+ .crm-command .crm-create{font-size:12px;padding:6px;gap:3px}
+ .deal-quote button{min-height:44px}
+}

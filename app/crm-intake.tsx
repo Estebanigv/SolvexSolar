@@ -16,18 +16,18 @@ const stateNames:Record<string,string>={open:'Abierta',lost:'Perdida',abandoned:
 export function SolarInfo({item:r}:{item:Intake}){
  const s=r.solar;
  const values=[
-  ['Ingreso original',quoteTimestamp(r.received_at)],['Ejecutivo original',s.owner||'Sin ejecutivo'],
+  ['Contacto original',r.customer.name],['Teléfono',r.customer.phone],['Correo',r.customer.email],['Ingreso original',quoteTimestamp(r.received_at)],['Ejecutivo original',s.owner||'Sin ejecutivo'],
   ['Etapa original',original(r)],['Estado original',stateNames[s.state]],['Monto de referencia',s.value?money(s.value):''],
   ['Motivo de pérdida',s.loss],['Gasto mensual',s.spend],['Instalación',s.site],['Inversión',s.intent],
   ['Ubicación',[r.customer.commune,r.customer.region].filter(Boolean).join(', ')],
-  ['Origen',[contactSources[s.channel],s.form].filter(Boolean).join(' · ')],['Campaña',s.campaign],['Anuncio',s.ad],
+  ['Origen',[contactSources[s.channel],s.form].filter(Boolean).join(' · ')],['Campaña',s.campaign],['Contenido',s.content],['Anuncio',s.ad],
   ['Etiquetas',s.tags.join(', ')],['Última nota visible',s.note],
  ];
  return <section className="crm-detail-section solar-info">
-  <h3>Ficha solar · LaunchPro</h3>
+  <h3>Ficha solar de ingreso</h3>
   {s.invalidWhatsapp&&<p role="status">Número de WhatsApp marcado como inválido. Verifica el teléfono antes de contactar.</p>}
   <dl>{values.filter(([,v])=>v).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  {r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Ver historial en LaunchPro <ArrowUpRight size={15}/></a>}
+  {r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Consultar origen en LaunchPro (requiere acceso) <ArrowUpRight size={15}/></a>}
  </section>
 }
 
@@ -81,7 +81,7 @@ export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Pro
  const clients=[...new Map(allClients.map(c=>[c.id,c])).values()];
  const totals=filtered.map(r=>r.item);
  return <div className="solar-panel">
-  <div className="solar-heading"><div><h3>Captación solar</h3><p>Datos de ingreso de LaunchPro. La ficha de Solvex muestra el seguimiento actual.</p></div>
+  <div className="solar-heading"><div><h3>Captación solar</h3><p>Compara la etapa de ingreso con el seguimiento actual en Solvex.</p></div>
    <div className="crm-view">{[['all','Todo',rows.length],['linked','En cartera',rows.length-pending.length],['review','Mi revisión',pending.length]].map(([v,label,n])=><button key={v} aria-pressed={scope===v} onClick={()=>{setScope(String(v));setStep('');setQuery('');setIntent('');setChannel('')}}>{label} · {n}</button>)}</div></div>
   {message&&<p role="status">{message}</p>}
   <div className="crm-metrics">
@@ -101,8 +101,9 @@ export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Pro
     {stages.map(s=><button key={s.name} aria-pressed={step===s.name} onClick={()=>setStep(step===s.name?'':s.name)}>{s.name}<b>{s.count}</b><i style={{width:s.count/max*100+'%'}}/></button>)}
    </aside>
    <div className="solar-list">
+   <div className="solar-columns"><span>Contacto</span><span>Ingreso original</span><span>Estado en Solvex</span></div>
    {filtered.map(({item:r,entry})=><button key={r.id} onClick={()=>entry?onOpen(entry):setReview(r)}>
-    <span><b>{r.customer.name}</b><small>{r.customer.commune||r.customer.phone} · {contactSources[r.solar.channel]}</small></span>
+    <span><b>{r.customer.name==='User'?'Sin nombre':r.customer.name}</b><small>{r.customer.commune||r.customer.phone} · {contactSources[r.solar.channel]}</small></span>
     <span>{original(r)}<small>{r.solar.spend||'Gasto sin informar'}</small></span>
     <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:'Revisar caso'}</small></span><ChevronRight size={16}/>
    </button>)}

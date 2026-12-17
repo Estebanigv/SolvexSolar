@@ -1,0 +1,116 @@
+'use client';
+import {useRef,useState,useEffect} from 'react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,TriangleAlert} from 'lucide-react';
+import {CrmOwnerBadge} from './crm-ownership';
+import {contactIndicator} from '@/lib/crm-views';
+import {attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
+import type {CrmEntry,CrmStage} from '@/lib/crm';
+import {channelOf,investment} from '@/lib/crm-intake';
+import {contactSources} from '@/lib/crm-work';
+import {money} from '@/lib/quote';
+import {chileDate} from '@/lib/quote-history';
+
+export function ContactLinks({entry,compact=false}:{entry:CrmEntry;compact?:boolean}){
+ const {name,email,phone}=entry.client.details;
+ const digits=phone.replace(/\D/g,'');
+ const whatsapp=digits.length===9?'56'+digits:digits;
+ const invalid=entry.intake?.some(r=>r.solar.invalidWhatsapp&&r.customer.phone.replace(/\D/g,'').slice(-9)===digits.slice(-9));
+ return <div className={compact?'deal-links':'crm-contact-links'}>
+  {digits.length>=8&&<a aria-label={'Llamar a '+name} title={'Llamar a '+name} href={'tel:'+phone.replace(/[^\d+]/g,'')}><Phone size={15}/>{!compact&&'Llamar'}</a>}
+  {whatsapp.length>=8&&!invalid&&<a aria-label={'WhatsApp de '+name} title={'WhatsApp de '+name} href={'https://wa.me/'+whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16}/>{!compact&&'WhatsApp'}</a>}
+  {email&&<a aria-label={'Correo de '+name} title={'Correo de '+name} href={'mailto:'+email}><Mail size={16}/>{!compact&&'Correo'}</a>}
+ </div>
+}
+export function NextStep({entry,today}:{entry:CrmEntry;today:string}){
+ const alert=attentionReason(entry,today);
+ const indicator=contactIndicator(entry,today);
+ const date=entry.nextContact;
+ const Icon=alert?TriangleAlert:CalendarDays;
+ return <span className="deal-next" data-tone={alert?'alert':indicator.tone}>
+  <Icon size={14}/>{alert||indicator.label}
+  {alert&&date&&date>today&&<small>Próximo contacto el {shortDate(date)}</small>}
+ </span>
+}
+export function DealAge({entry,today}:{entry:CrmEntry;today:string}){
+ const date=entry.lastQuotedAt??entry.client.created_at;
+ if(!date)return null;
+ const age=daysBetween(chileDate(date),today);
+ return <time className="deal-age" title={quoteTimestamp(date)} dateTime={date}><Clock3 size={13}/><span>{entry.kind==='lead'?'Ingreso':'Cotización'} {age<=0?'hoy':age===1?'ayer':'hace '+age+' días'}</span></time>
+}
+type Props={
+ entries:CrmEntry[];today:string;stages:[string,string][];busy:boolean;
+ select:(e:CrmEntry)=>void;start:(e:CrmEntry|null)=>void;drop:(stage:CrmStage,id:string)=>void;
+ quote?:(e:CrmEntry)=>void;disabled:boolean;
+};
+export function DealBoard({entries,today,stages,busy,select,start,drop,quote,disabled}:Props){
+ const board=useRef<HTMLDivElement>(null);
+ const [edges,setEdges]=useState({prev:false,next:false});
+ const [chosen,setChosen]=useState('');
+ const mobile=stages.some(([key])=>key===chosen)?chosen:stages.find(([key])=>entries.some(e=>e.stage===key))?.[0]??stages[0]?.[0];
+ const index=stages.findIndex(([key])=>key===mobile);
+ useEffect(()=>{
+  const el=board.current;if(!el)return;
+  const track=()=>{
+   const prev=el.scrollLeft>2,next=el.scrollLeft+el.clientWidth<el.scrollWidth-2;
+   setEdges(old=>old.prev===prev&&old.next===next?old:{prev,next});
+  };
+  const resize=new ResizeObserver(track);resize.observe(el);
+  el.addEventListener('scroll',track);track();
+  return ()=>{resize.disconnect();el.removeEventListener('scroll',track)};
+ },[stages.length]);
+ function shift(dir:number){
+  const el=board.current;if(!el)return;
+  const width=el.children[0]?.getBoundingClientRect().width??260;
+  el.scrollBy({left:dir*(width+14),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
+ return <>
+  <div className="deal-rail">
+   <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} en {stages.length} {stages.length===1?'etapa':'etapas'}</span>
+   <div className="rail-desktop">
+    <select aria-label="Ir a etapa" value="" onChange={e=>{
+     const el=board.current,child=el?.children[Number(e.target.value)] as HTMLElement|undefined;
+     if(el&&child)el.scrollLeft+=child.getBoundingClientRect().left-el.getBoundingClientRect().left-18;
+    }}><option disabled value="">Ir a etapa</option>{stages.map(([key,label],i)=><option key={key} value={i}>{label} ({entries.filter(e=>e.stage===key).length})</option>)}</select>
+    <button disabled={!edges.prev} aria-label="Etapas anteriores" onClick={()=>shift(-1)}><ChevronLeft size={17}/></button>
+    <button disabled={!edges.next} aria-label="Etapas siguientes" onClick={()=>shift(1)}><ChevronRight size={17}/></button>
+   </div>
+   <div className="rail-mobile">
+    <button disabled={index<=0} aria-label="Etapa anterior" onClick={()=>setChosen(stages[index-1][0])}><ChevronLeft size={18}/></button>
+    <select aria-label="Etapa comercial" value={mobile} onChange={e=>setChosen(e.target.value)}>{stages.map(([key,label])=><option key={key} value={key}>{label} ({entries.filter(e=>e.stage===key).length})</option>)}</select>
+    <button disabled={index>=stages.length-1} aria-label="Etapa siguiente" onClick={()=>setChosen(stages[index+1][0])}><ChevronRight size={18}/></button>
+   </div>
+  </div>
+  <div ref={board} className="crm-board" aria-label="Etapas comerciales" tabIndex={0}>
+   {stages.map(([key,label])=>{
+    const stage=key as CrmStage,rows=entries.filter(e=>e.stage===stage),total=rows.reduce((sum,e)=>sum+(e.amount??0),0);
+    return <section key={stage} className="crm-column" data-mobile-active={stage===mobile} data-stage={stage}
+     onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();drop(stage,e.dataTransfer.getData('text/plain'))}}>
+     <header><div><i/><h3>{label}</h3><span>{rows.length}</span></div><p>{total?money(total):rows.some(e=>e.kind==='lead')?'Por cotizar':'Sin monto'}</p></header>
+     <div className="crm-column-body">{rows.map(entry=>{
+      const contact=entry.client.details,solar=entry.intake?.[0],ref=entry.folio||clientRef(entry.client.crm_number)||'Lead';
+      const source=channelOf(entry);
+      return <article key={entry.id} className="deal">
+       <button className="deal-body" draggable={!busy} disabled={busy} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',entry.id);start(entry)}} onDragEnd={()=>start(null)} onClick={()=>select(entry)}>
+        <span className="deal-meta">{ref}<DealAge entry={entry} today={today}/></span>
+        <strong className="deal-name">{contact.name}</strong>
+        {contact.commune&&<span className="deal-place"><MapPin size={13}/>{contact.commune}</span>}
+        {entry.amount!==null?<b className="deal-value">{money(entry.amount)}</b>:!!solar?.solar.value&&<span className="deal-place">Referencia {money(solar.solar.value)}</span>}
+        <span className="deal-tags">
+         {entry.contactProfile?.priority==='high'&&<b>Prioridad alta</b>}
+         {source!=='unknown'&&<span>{contactSources[source]}</span>}
+         {solar?.solar.intent&&<span>{investment(solar)}</span>}
+         {entry.contactProfile?.tags.slice(0,2).map(tag=><span key={tag}>{tag}</span>)}
+        </span>
+        {entry.expectedClose&&<span className="deal-place">Cierre previsto el {shortDate(entry.expectedClose)}</span>}
+        <NextStep entry={entry} today={today}/>
+       </button>
+       <footer><CrmOwnerBadge client={entry.client}/><ContactLinks entry={entry} compact/>
+        {entry.kind==='lead'&&quote&&entry.stage!=='rejected'&&<button disabled={busy||disabled} title={disabled?'Guarda tu borrador antes de cotizar':'Cotizar'} aria-label={'Cotizar para '+contact.name} onClick={()=>quote(entry)}><Plus size={15}/>Cotizar</button>}
+       </footer>
+      </article>
+     })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</div>
+    </section>
+   })}
+  </div>
+ </>
+}
