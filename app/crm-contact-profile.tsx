@@ -3,8 +3,8 @@ import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {contactSources,priorities,contactProfileSchema,type ContactProfile,type CrmWorkSource} from '@/lib/crm-work';
 
-export function CrmContactProfile({clientId,profile,source,onSaved}:{clientId:string;profile:ContactProfile|null;source:CrmWorkSource;onSaved:(profile:ContactProfile)=>void}){
- const [current,setCurrent]=useState(profile),[origin,setOrigin]=useState(profile?.source??'unknown'),[priority,setPriority]=useState(profile?.priority??'normal'),[tags,setTags]=useState(profile?.tags.join(', ')??'');
+export function CrmContactProfile({initialSource,clientId,profile,source,onSaved}:{initialSource?:ContactProfile['source'];clientId:string;profile:ContactProfile|null;source:CrmWorkSource;onSaved:(profile:ContactProfile)=>void}){
+ const [current,setCurrent]=useState(profile),[origin,setOrigin]=useState(profile?.source??initialSource??'unknown'),[priority,setPriority]=useState(profile?.priority??'normal'),[tags,setTags]=useState(profile?.tags.join(', ')??'');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  async function save(){
   const parsed=contactProfileSchema.safeParse({client_id:clientId,source:origin,priority,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),expected:current?.updated_at??null});

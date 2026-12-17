@@ -6,13 +6,13 @@ import {closingFields,type Followup,type ClosingFields} from './followup';
 import type {ContactProfile} from './crm-work';
 
 export const crmStages = {
-  new: 'Nuevo lead', no_answer: 'No contesta', contacted: 'Contactado', qualified: 'Calificado',
-  draft: 'En cotización', sent: 'Propuesta enviada', visit: 'Visita técnica', followup: 'En seguimiento', negotiation: 'Negociación',
-  accepted: 'Ganado', rejected: 'Perdido',
+  new: 'Nuevo lead', no_answer: 'No contesta', retry:'Segundo intento', contacted: 'En curso', bill:'Boleta solicitada', sizing:'Dimensionamiento', qualified: 'Calificado',
+  draft: 'En cotización', prequote:'Precotización enviada', visit: 'Visita técnica', credit:'Crédito verde', sent: 'Propuesta enviada', followup: 'En seguimiento', negotiation: 'Negociación',
+  deferred:'Postergado', accepted: 'Ganado', rejected: 'Perdido',
 } as const;
 export type CrmStage = keyof typeof crmStages;
-export const leadStages = ['new', 'no_answer', 'contacted', 'qualified', 'visit', 'rejected'] as const;
-export const projectStages = ['draft', 'sent', 'visit', 'followup', 'negotiation', 'accepted', 'rejected'] as const;
+export const leadStages = ['new','no_answer','retry','contacted','bill','sizing','qualified','prequote','visit','credit','sent','negotiation','deferred','rejected'] as const;
+export const projectStages = ['draft','prequote','sent','visit','credit','followup','negotiation','deferred','accepted','rejected'] as const;
 export const leadFollowupSchema = z.object({
   client_id: z.string().uuid(), status: z.enum(leadStages),
   next_contact: dateSchema.nullable(), expected: z.string().datetime({offset:true}).nullable(),...closingFields,
@@ -27,6 +27,7 @@ export type CrmEntry = {
   quoteId:string|null;folio:string|null;revisions:number;updatedAt:string;
   stageSince?:string|null;firstQuotedAt?:string;lastQuotedAt?:string;lastSentOn?:string|null;lastEmail?:SentEmail|null;
   contactProfile?:ContactProfile|null;
+  intake?:import('./crm-intake').Intake[];
   expectedClose?:string|null;lostReason?:string|null;
 };
 export type CrmNote = {id:string;body:string;created_at:string;author_id:string;author?:{full_name:string}|null};
@@ -81,5 +82,5 @@ export const contactDue=(entry:CrmEntry,today=chileDate())=>!closedCrmEntry(entr
 export function filterCrmEntries(entries:CrmEntry[],search:string,owner:string,due:boolean,today=chileDate()){
   const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
   const query=normalize(search.trim());
-  return entries.filter(e=>(!owner||e.client.owner_id===owner)&&(!due||contactDue(e,today))&&normalize([e.client.details.name,e.client.details.email,e.client.details.phone,e.client.details.commune,e.folio,clientRef(e.client.crm_number),...e.contactProfile?.tags??[]].join(' ')).includes(query));
+  return entries.filter(e=>(!owner||e.client.owner_id===owner)&&(!due||contactDue(e,today))&&normalize([e.client.details.name,e.client.details.email,e.client.details.phone,e.client.details.commune,e.folio,...(e.intake??[]).flatMap(r=>[r.solar.stage,r.solar.site,r.solar.intent,r.solar.campaign,r.solar.source,r.customer.commune,r.customer.email,r.customer.phone]),clientRef(e.client.crm_number),...e.contactProfile?.tags??[]].join(' ')).includes(query));
 }

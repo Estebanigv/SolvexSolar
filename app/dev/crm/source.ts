@@ -1,3 +1,4 @@
+import type {Intake} from '@/lib/crm-intake';
 import type {CrmSource} from '../../crm';
 import type {WorkPlan} from '@/lib/crm-pipeline';
 import {newQuote} from '@/lib/quote';
@@ -13,6 +14,15 @@ export function createPreviewSource():CrmSource{
       nextContact:i===1?day(-2):i===3?day(0):i===5?day(2):null,expectedClose:i===6?day(0):null,expected:null,amount:i<3?null:2400000+i*430000,quoteId:i<3?null:`quote-${i}`,folio:i<3?null:`SVX-DEMO-00${i}`,revisions:i===4?2:1,updatedAt:i===2?day(-9)+'T12:00:00Z':new Date().toISOString()}));
     rows=rows.map((row,i)=>({...row,contactProfile:{client_id:row.client.id,source:i%2?'referral':'website',priority:i===2?'high':'normal',tags:i<3?['Residencial']:['On Grid'],updated_at:new Date().toISOString()}}));
     rows=rows.map((r,i)=>({...r,client:{...r.client,crm_number:i+1,created_at:day(-10)+'T12:00:00Z'},firstQuotedAt:r.kind==='project'?day(-6)+'T15:30:00Z':undefined,lastSentOn:r.stage==='sent'?day(-4):null,lastEmail:r.stage==='sent'?{quoteId:r.quoteId!,folio:r.folio!,sentOn:day(-4),recordedAt:day(-4)+'T15:00:00Z',replyOn:null}:null}));
+    const demo=(row:CrmEntry,i:number):Intake=>({
+      id:'demo-'+i,client_id:row.client.id,opportunity_id:'demo-opp-'+i,reason:null,resolution:'linked',received_at:row.client.created_at!,
+      initial_stage:'bill',customer:row.client.details,
+      solar:{owner:'Ejemplo',source:'Publicidad',form:'Formulario residencial',stage:i%2?'Lead en Curso':'Se solicita Boleta Luz',state:'open',channel:i%2?'instagram':'facebook',
+        value:i*1500000,spend:'Entre $120.000 y $180.000 al mes',site:'En mi casa',intent:i%2?'Estoy listo para invertir':'Quiero alternativas de pago',
+        note:'Solicita evaluación de su consumo.',loss:'',campaign:'Residencial',ad:'',content:'',tags:['Residencial'],invalidWhatsapp:false}
+    });
+    rows=rows.map((r,i)=>i<5?{...r,intake:[demo(r,i)]}:r);
+    let pendingIntake:Intake[]=[{...demo(rows[0],8),customer:{...rows[0].client.details,name:'Prospecto de ejemplo',email:'demo@example.com',phone:'+56900000000'},client_id:null,resolution:null,reason:'unassigned'}];
     const won=rows.find(r=>r.stage==='accepted')!;
     let plans:WorkPlan[]=[{opportunity_id:won.id,client_id:won.client.id,kind:'project',approval:'quote',approved_on:day(-2),origin:'Santiago Centro',destination:'Peñalolén',drive_minutes:45,planned_on:day(3),installed_on:null,updated_at:new Date().toISOString()}];
     let nextNumber=rows.length+1;
@@ -31,7 +41,16 @@ export function createPreviewSource():CrmSource{
       createTask:async values=>{if(tasks.some(t=>t.id===values.id))throw Error('Esta tarea ya existe.');const task:CrmTask={...values,status:'pending',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),updated_by:'demo',completed_at:null,client:rows.find(r=>r.client.id===values.client_id)?.client};tasks=[task,...tasks];return {task}},
       updateTask:async values=>{const old=tasks.find(t=>t.id===values.id);if(!old||old.updated_at!==values.expected)throw Error('La tarea cambió. Actualiza la agenda.');const task:CrmTask={...old,...values,updated_at:new Date().toISOString(),completed_at:values.status==='completed'?new Date().toISOString():null};tasks=tasks.map(t=>t.id===task.id?task:t);return {task}},
       saveContact:async values=>{const profile:ContactProfile={...values,updated_at:new Date().toISOString()};rows=rows.map(r=>r.client.id===values.client_id?{...r,contactProfile:profile}:r);return {profile}},
-      load:async()=>({plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
+      resolveIntake:async(id,decision,target)=>{
+       const item=pendingIntake.find(r=>r.id===id);
+       if(!item)throw Error('Caso ya resuelto');
+       if(decision==='created'&&target){
+        const key=crypto.randomUUID();
+        rows=[{...rows[0],id:key,stage:item.initial_stage,client:{...rows[0].client,id:key,details:item.customer,owner_id:target,owner:{full_name:target==='sales-a'?'Ejecutivo de ejemplo':'Asesora de ejemplo'},crm_number:nextNumber++},contactProfile:null,intake:[{...item,client_id:key,resolution:decision}]},...rows];
+       }else if(decision==='linked')rows=rows.map(r=>r.client.id===target?{...r,intake:[...r.intake??[],{...item,client_id:target,resolution:decision}]}:r);
+       pendingIntake=pendingIntake.filter(r=>r.id!==id);
+      },
+      load:async()=>({pendingIntake,plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
       create:async details=>{const id=crypto.randomUUID();rows=[{id,kind:'lead',stage:'new',client:{id,details,crm_number:nextNumber++,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),owner_id:'sales-a',owner:{full_name:'Ejecutivo de ejemplo'}},nextContact:null,expected:null,amount:null,quoteId:null,folio:null,revisions:0,updatedAt:new Date().toISOString()},...rows]},
       notes:async(id,offset)=>({notes:(notes.get(id)??[]).slice(offset,offset+50),total:(notes.get(id)??[]).length}),
       addNote:async(id,body)=>{const note:CrmNote={id:crypto.randomUUID(),body,created_at:new Date().toISOString(),author_id:'demo',author:{full_name:'Equipo de ejemplo'}};notes.set(id,[note,...notes.get(id)??[]]);return {note}},

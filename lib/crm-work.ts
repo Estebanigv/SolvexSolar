@@ -1,11 +1,11 @@
 import {z} from 'zod';
 import {dateSchema,chileDate} from './quote-history';
 
-export const contactSources={unknown:'Sin registrar',website:'Sitio web',whatsapp:'WhatsApp',referral:'Referido',phone:'Llamada',event:'Feria o evento',other:'Otro'} as const;
+export const contactSources={unknown:'Sin registrar',advertising:'Publicidad',instagram:'Instagram',facebook:'Facebook',form:'Formulario solar',website:'Sitio web',whatsapp:'WhatsApp',referral:'Referido',phone:'Llamada',event:'Feria o evento',other:'Otro'} as const;
 export const taskKinds={call:'Llamada',visit:'Visita técnica',proposal:'Preparar propuesta',followup:'Seguimiento'} as const;
 export const priorities={normal:'Normal',high:'Alta',low:'Baja'} as const;
 export const contactProfileSchema=z.object({
-  client_id:z.string().uuid(),source:z.enum(['unknown','website','whatsapp','referral','phone','event','other']),
+  client_id:z.string().uuid(),source:z.enum(['unknown','advertising','instagram','facebook','form','website','whatsapp','referral','phone','event','other']),
   tags:z.array(z.string().trim().min(1).max(30)).max(12).transform(tags=>[...new Set(tags)]),
   priority:z.enum(['normal','high','low']),expected:z.string().datetime({offset:true}).nullable(),
 });

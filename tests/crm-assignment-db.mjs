@@ -35,6 +35,8 @@ try{
  const pipeline=migrations.find(f=>f.endsWith('_crm_pipeline_and_logistics.sql'));
  const psql=['exec','-i',name,'psql','-U','postgres','-d','solvex_crm_test','-v','ON_ERROR_STOP=1'];
  docker(psql,sql('supabase/migrations/'+pipeline)+'\n'+sql('supabase/tests/crm-pipeline.sql'));
+ const intake=migrations.find(f=>f.endsWith('_crm_solar_intake.sql'));
+ docker(psql,sql('supabase/migrations/'+intake)+'\n'+sql('supabase/tests/crm-intake.sql'));
  // Hold the counter lock briefly to exercise two overlapping transactions from different users.
  docker(psql,`insert into public.workspace_config(id,products,settings) values(true,'[{"id":"fixture","name":"Fixture"}]','{}') on conflict(id) do nothing;`);
  const reserve=async(user)=>{

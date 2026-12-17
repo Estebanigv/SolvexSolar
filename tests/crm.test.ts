@@ -58,3 +58,19 @@ assert.match(crmOwnershipNotice({...clients[0],owner:{full_name:'Owner A'}},'sal
 assert.equal(crmOwnershipNotice(clients[0],''),null,'Unknown identity never guesses ownership');
 assert.equal(filterCrmEntries(entries,'','sales-a',false).every(e=>e.client.owner_id==='sales-a'),true,'My leads uses the assigned client owner');
 assert.equal(filterCrmEntries(entries,'','admin-without-leads',false).length,0,'Admin without personal leads gets an empty personal portfolio');
+
+import {attachIntake,decisionSchema,intakeRows,channelOf,type Intake} from '../lib/crm-intake';
+const sample:Intake={id:'one',customer,client_id:'b',opportunity_id:'external',resolution:'created',reason:null,initial_stage:'prequote',received_at:'2026-09-01T12:00:00Z',solar:{source:'Publicidad',channel:'instagram',spend:'120 a 180',site:'Casa',intent:'',stage:'Precotización',value:987654,state:'open',owner:'',note:'',form:'',campaign:'',content:'',ad:'',loss:'',tags:[],invalidWhatsapp:false}};
+const attached=attachIntake(entries,[sample,{...sample,id:'two',client_id:'a',resolution:'linked'}]);
+const migrated=attached.find(e=>e.id==='b')!;
+assert.equal(migrated.stage,'prequote');
+assert.equal(migrated.amount,null);
+assert.equal(migrated.quoteId,null);
+assert.equal(channelOf(migrated),'instagram');
+assert.equal(intakeRows(attached,[]).length,2);
+assert.equal(attached.find(e=>e.id==='project-a')!.amount,200);
+assert.equal(attached.find(e=>e.id==='project-a')!.stage,'sent');
+assert.equal(attachIntake(tracked,[sample]).find(e=>e.id==='b')!.stage,'no_answer');
+assert.equal(decisionSchema.safeParse({item:'x',decision:'created',target:null}).success,false);
+assert.equal(decisionSchema.safeParse({item:'x',decision:'linked',target:id}).success,true);
+for(const status of ['retry','sizing','bill','credit','deferred','prequote'])assert.equal(leadFollowupSchema.safeParse({client_id:id,status,next_contact:null,expected:null}).success,true);

@@ -134,3 +134,48 @@
 .crm-job dt {font-size:.78rem;color:#46616c}
 .crm-job dd {font-weight:650;margin:3px 0 0}
 .crm-job button {justify-self:start}
+.solar-heading,.solar-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 24px}
+.solar-heading{justify-content:space-between;border-bottom:1px solid var(--crm-line)}
+.solar-heading h3{font-size:19px;font-weight:700}
+.solar-heading p,.solar-list small,.solar-info dt,.solar-review p{font-size:12px;color:#526b75}
+.solar-heading .crm-view{flex-wrap:wrap;max-width:100%}
+.solar-panel .crm-metrics strong{font-size:clamp(18px,2vw,24px);font-variant-numeric:tabular-nums}
+.solar-filters input,.solar-filters select{min-width:0;min-height:42px;font-size:13px;padding:8px 12px;border:1px solid #bacdd4;border-radius:8px;background:white}
+.solar-filters input{flex:1 1 270px}
+.solar-grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;padding:0 24px 24px;align-items:start}
+.solar-grid aside{border-radius:12px;background:#f4f8f7;padding:14px 10px}
+.solar-grid h4{font-size:14px;font-weight:700;padding:2px 8px 10px}
+.solar-grid button{cursor:pointer;text-align:left}
+.solar-grid aside button{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;width:100%;border-radius:6px;padding:9px;font-size:12px}
+.solar-grid aside button:hover,.solar-list button:hover{background:#f0f7f4}
+.solar-grid aside button[aria-pressed=true]{background:#164f47;color:white}
+.solar-grid aside i{display:block;height:3px;border-radius:4px;background:#61b399}
+.solar-grid aside button[aria-pressed=true] i{background:#cae368}
+.solar-list{border:1px solid var(--crm-line);border-radius:12px;overflow:hidden}
+.solar-list button{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr) 16px;align-items:center;gap:16px;width:100%;padding:16px;font-size:13px;overflow-wrap:anywhere}
+.solar-list button+button{border-top:1px solid #e2eaeb}
+.solar-list small,.solar-info dt{display:block;margin-top:4px}
+.solar-list b,.solar-label{font-weight:650;color:#146452}
+.solar-label{font-size:11px;margin-top:6px}
+.solar-info dl{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+.solar-info dd{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.solar-info a{display:inline-flex;gap:5px;align-items:center;color:#146452;font-size:13px;text-decoration:underline}
+.solar-info [role=status]{color:#943e10}
+.solar-review{max-height:90dvh;overflow:auto;min-width:0}
+.solar-review select,.solar-review .crm-form{min-width:0;max-width:100%}
+.solar-panel>[role=status]{padding:10px 24px;color:#146452}
+.crm-column:is([data-stage=bill],[data-stage=sizing],[data-stage=credit]){--stage-color:#457a9d}
+.crm-column:is([data-stage=retry],[data-stage=deferred]){--stage-color:#be7937}
+.crm-column[data-stage=prequote]{--stage-color:#228979}
+@media(max-width:940px){
+ .solar-grid{grid-template-columns:1fr;padding:0 12px 16px;gap:12px}
+ .solar-grid aside{display:flex;overflow:auto;gap:6px;scrollbar-width:none}
+ .solar-grid aside h4,.solar-grid aside i{display:none}
+ .solar-grid aside button{width:auto;flex:none;white-space:nowrap}
+ .solar-heading,.solar-filters{padding:14px}
+ .solar-filters select{flex:1 1 160px}
+ .solar-list button{grid-template-columns:1fr 1fr;gap:6px;padding:13px}
+ .solar-list button span:first-child{grid-column:1/-1}
+ .solar-list svg{display:none}
+ .solar-heading .crm-view button{font-size:11px;padding:9px}
+}
