@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {ArrowUpRight,ChevronRight} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
@@ -41,7 +41,15 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
  const [team,setTeam]=useState<CrmTeamMember[]>([]);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [action,setAction]=useState<'linked'|'created'|'archived'>('linked'),[target,setTarget]=useState('');
+ const [suggestions,setSuggestions]=useState<{id:string;number:number;owner:string;via:string}[]>([]);
+ const [matchError,setMatchError]=useState(false);
+ useEffect(()=>{
+  let current=true;
+  source.intakeCandidates?.(item.id).then(rows=>{if(current)setSuggestions(rows)}).catch(()=>{if(current)setMatchError(true)});
+  return()=>{current=false};
+ },[source,item.id]);
  const matches=clients.filter(c=>intakeMatches(item,c));
+ const count=matches.length+suggestions.length;
  const sorted=[...matches,...clients.filter(c=>!matches.includes(c))];
  async function change(next:typeof action){
   setAction(next);setTarget('');setError('');
@@ -58,12 +66,15 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
  return <Dialog open onOpenChange={open=>{if(!open&&!busy)close()}}><DialogContent className="crm-dialog solar-review">
   <DialogHeader><DialogTitle>{item.customer.name}</DialogTitle><DialogDescription>{item.customer.phone} · {item.customer.email||'Sin correo'}</DialogDescription></DialogHeader>
   <div className="crm-form">
-   <p>{matches.length?matches.length+' posibles coincidencias por nombre, correo o teléfono. Compara los datos antes de vincular.':'Sin coincidencias directas en los clientes activos.'}</p>
+   <p>{count?'Posibles coincidencias ('+count+'). Compara los datos antes de vincular.':'Sin coincidencias directas en tu cartera.'}</p>
+   {matchError&&<p role="alert">No se pudieron comprobar coincidencias externas. Vuelve a abrir la solicitud para reintentar.</p>}
+   {suggestions.length>0&&<p>Hay coincidencias en otras carteras. Vincular conserva al ejecutivo actual y mantiene privada su ficha.</p>}
    <label>Acción<select value={action} disabled={busy} onChange={e=>void change(e.target.value as typeof action)}>
     <option value="linked">Vincular con cliente actual</option><option value="created">Crear lead y asignar</option><option value="archived">Archivar sin crear lead</option>
    </select></label>
    {action!=='archived'&&<label>{action==='linked'?'Cliente de Solvex':'Responsable'}<select disabled={busy} value={target} onChange={e=>setTarget(e.target.value)}>
     <option value="">Seleccionar…</option>
+    {action==='linked'&&suggestions.map(c=><option key={c.id} value={c.id}>★ {clientRef(c.number)} · {c.owner} · Coincide el {c.via}</option>)}
     {action==='linked'?sorted.map(c=><option key={c.id} value={c.id}>{matches.includes(c)?'★ ':''}{clientRef(c.crm_number)} · {c.details.name} · {c.details.phone} · {c.details.email}</option>):team.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}
    </select></label>}
    <p className="crm-field-help">{action==='linked'?'Se conservan el responsable, las cotizaciones y la etapa de Solvex.':action==='created'?'Etapa inicial · '+crmStages[item.initial_stage]:'Saldrá de la bandeja y se conservará como registro archivado.'}</p>

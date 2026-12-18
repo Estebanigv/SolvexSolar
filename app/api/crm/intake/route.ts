@@ -3,8 +3,15 @@ import {requireMember,checkOrigin,privateHeaders,AccessError,databaseError} from
 import {decisionSchema} from '@/lib/crm-intake';
 
 // Refresh just the caller's unresolved reviews, without reloading quotes or open forms.
-export async function GET(){return protectedApi(async()=>{
+export async function GET(request:Request){return protectedApi(async()=>{
  const {db,user}=await requireMember(true);
+ const item=new URL(request.url).searchParams.get('item');
+ if(item!==null){
+  if(!item||item.length>100)throw new AccessError('Solicitud no válida.',400);
+  const {data,error}=await db.rpc('crm_intake_candidates',{item});
+  if(error)databaseError(error);
+  return Response.json(data??[],{headers:privateHeaders});
+ }
  const {data,error}=await db.from('crm_intake')
   .select('id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage')
   .eq('reviewer_id',user.id).is('resolution',null).order('received_at',{ascending:false}).limit(501);

@@ -19,7 +19,7 @@
 
 - Si falla SMTP, se informa al visitante y no se publica el caso. Si el correo se acepta y el CRM está temporalmente caído, el envío queda en una cola privada de Hostinger. Las aperturas del formulario y los nuevos envíos reintentan la entrega cuando han pasado dos minutos. El proceso solo borra una entrada al recibir confirmación de su misma referencia.
 - Para procesar pendientes sin tráfico se puede programar `php crm-web.php` cada cinco minutos en el directorio privado. El comando informa solo el número de pendientes. Los archivos .tmp antiguos requieren comparar su referencia con el correo antes de decidir si corresponde reintentar. No publicar la cola, las boletas ni los registros.
-- La función de ingreso no da permisos de lectura de la cartera. Los casos pendientes quedan visibles solo para su revisor. Al resolverse aplican los permisos de cartera existentes. Los administradores y supervisores tienen visibilidad global.
+- La función de ingreso no da permisos de lectura de la cartera. Los casos pendientes quedan visibles solo para su revisor. Al resolverse aplican los permisos de cartera existentes. Solo Carol supervisa toda la cartera. Daniel recibe las solicitudes web y cada ejecutivo ve sus clientes. Para evitar duplicados, un revisor puede vincular una coincidencia externa por teléfono o correo sin consultar su ficha. El selector muestra únicamente el número de cliente, el responsable y el campo coincidente.
 - Para detener la integración restaurar el formulario anterior, conservar la cola y comprobar los correos pendientes por referencia.
 
 ## Pruebas sin envíos reales

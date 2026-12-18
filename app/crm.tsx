@@ -27,6 +27,7 @@ import './crm.css';
 import './crm-sales.css';
 
 export type CrmSource=CrmWorkSource&{
+  intakeCandidates?:(id:string)=>Promise<{id:string;number:number;owner:string;via:string}[]>;
   resolveIntake?:(item:string,decision:'linked'|'created'|'archived',target:string|null)=>Promise<unknown>;
   load:()=>Promise<{entries:CrmEntry[];pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
   recordSend:(quoteId:string,sentOn:string,channel:'email'|'whatsapp'|'other')=>Promise<unknown>;
@@ -51,6 +52,7 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{
 const json=(method:string,body:unknown)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const source:CrmSource={
   load:()=>api('/api/crm'),
+  intakeCandidates:id=>api('/api/crm/intake?item='+encodeURIComponent(id)),
   resolveIntake:(item,decision,target)=>api('/api/crm/intake',json('POST',{item,decision,target})),
   recordSend:(quoteId,sentOn,channel)=>api('/api/quote-history/'+quoteId,json('PATCH',{action:'send',sentOn,channel})),
   reply:(clientId,email,replyOn)=>api('/api/crm/email-reply',json('PUT',{clientId,quoteId:email.quoteId,sentOn:email.sentOn,recordedAt:email.recordedAt,replyOn})),
