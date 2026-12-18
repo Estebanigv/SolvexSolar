@@ -9,6 +9,7 @@ import {CrmOwnerBadge,CrmOwnershipNotice} from './crm-ownership';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {crmStages,leadStages,projectStages,closedCrmEntry,contactDue,filterCrmEntries,findCrmTarget,type CrmTarget,type CrmEntry,type CrmStage,type CrmNote} from '@/lib/crm';
 import {CrmTasks} from './crm-tasks';
+import {Conversations} from './crm-conversations';
 import {CrmDetail} from './crm-detail';
 import {CrmSmartViews} from './crm-smart-views';
 import {crmSorts,matchesSmartView,sortCrmEntries,type SmartView,type CrmSort} from '@/lib/crm-views';
@@ -27,6 +28,7 @@ import './crm.css';
 import './crm-sales.css';
 
 export type CrmSource=CrmWorkSource&{
+  archive?:boolean;
   intakeCandidates?:(id:string)=>Promise<{id:string;number:number;owner:string;via:string}[]>;
   resolveIntake?:(item:string,decision:'linked'|'created'|'archived',target:string|null)=>Promise<unknown>;
   load:()=>Promise<{entries:CrmEntry[];pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
@@ -51,6 +53,7 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{
 }
 const json=(method:string,body:unknown)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const source:CrmSource={
+  archive:true,
   load:()=>api('/api/crm'),
   intakeCandidates:id=>api('/api/crm/intake?item='+encodeURIComponent(id)),
   resolveIntake:(item,decision,target)=>api('/api/crm/intake',json('POST',{item,decision,target})),
@@ -79,7 +82,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [canTrashLeads,setCanTrashLeads]=useState(false),[deleting,setDeleting]=useState<CrmEntry|null>(null);
   const [plans,setPlans]=useState<WorkPlan[]>([]);
   const [pendingIntake,setPendingIntake]=useState<Intake[]>([]);
-  const sections=[['opportunities','Oportunidades'],['intake','Captación solar'],['tasks','Agenda y tareas'],['contacts','Contactos'],['logistics','Logística CRM']] as const;
+  const sections=[['opportunities','Oportunidades'],['intake','Captación solar'],['conversations','Conversaciones'],['tasks','Agenda y tareas'],['contacts','Contactos'],['logistics','Logística CRM']] as const;
   type Area=typeof sections[number][0];
   const [area,setArea]=useState<Area>('opportunities');
   function switchArea(id:Area){setArea(id);onPanelChange?.(id==='logistics')}
@@ -103,6 +106,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
         const page=await api<{reviewer:string;items:Intake[]|null}>('/api/crm/intake',{signal:controller.signal});
         if(controller.signal.aborted||page.reviewer!==currentUserId)return;
         if(!page.items){toast.info('Actualiza el CRM para ver la bandeja completa.');return}
+        if(page.items.some(r=>r.id.startsWith('SVX-WA-')&&!pendingIntake.some(p=>p.id===r.id)))toast.info('Nuevo WhatsApp en Captación solar.');
         if(page.items.some(r=>fromWebsite(r)&&!pendingIntake.some(p=>p.id===r.id)))toast.info('Nueva solicitud en Captación solar.');
         const ids=new Set(pendingIntake.map(r=>r.id));
         if(ids.size!==page.items.length||page.items.some(r=>!ids.has(r.id)))setPendingIntake(page.items);
@@ -198,7 +202,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     {waitingWeb>0&&area!=='intake'&&<button className="web-inbox-alert" onClick={()=>switchArea('intake')}><strong>{waitingWeb===1?'1 solicitud web pendiente':waitingWeb+' solicitudes web pendientes'}</strong><span>Revisar y asignar <ArrowUpRight size={16}/></span></button>}
     {error&&<div className="crm-feedback crm-error" role="alert">{error}<Button variant="outline" disabled={loading} onClick={()=>void load()}>Actualizar</Button></div>}
     {notice&&<p className="crm-feedback" role="status">{notice}</p>}
-    {area==='intake'?<CrmIntake entries={entries.filter(e=>!owner||e.client.owner_id===owner)} pending={pendingIntake} source={dataSource} onOpen={setSelected} refresh={load} allClients={entries.map(e=>e.client)}/>:area==='logistics'?<CrmLogistics entries={entries.filter(e=>!owner||e.client.owner_id===owner)} plans={plans} source={dataSource} onSaved={load}/>:area==='tasks'?<CrmTasks source={dataSource} clients={clients} currentUserId={currentUserId} scopeOwnerId={canViewAll?owner:currentUserId}/>:area==='contacts'?<div className="crm-contacts"><div className="crm-controls"><label className="crm-search"><Search size={18}/><input aria-label="Buscar contactos del CRM" placeholder="Nombre, correo, comuna o etiqueta…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Responsable</th><th>Correo y teléfono</th><th>Origen</th><th>Etiquetas</th><th>Proyectos</th></tr></thead><tbody>{contacts.map(entry=><tr key={entry.client.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><small>{clientRef(entry.client.crm_number)} · {entry.client.details.commune||'Comuna pendiente'}</small></td><td><CrmOwnerBadge client={entry.client}/></td><td>{entry.client.details.email||'Sin correo'}<small>{entry.client.details.phone||'Sin teléfono'}</small></td><td>{contactSources[channelOf(entry)]}</td><td>{entry.contactProfile?.tags.join(', ')||'Sin etiquetas'}</td><td>{entries.filter(e=>e.client.id===entry.client.id&&e.kind==='project').length}</td></tr>)}</tbody></table></div>{!contacts.length&&<p className="crm-empty">{loading?'Cargando contactos…':clients.length?'No hay contactos que coincidan con la búsqueda.':'Crea tu primer lead para comenzar la cartera.'}</p>}</div>:<>
+    {area==='conversations'?<Conversations key={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} archive={!!dataSource.archive} onOpen={setSelected}/>:area==='intake'?<CrmIntake entries={entries.filter(e=>!owner||e.client.owner_id===owner)} pending={pendingIntake} source={dataSource} onOpen={setSelected} refresh={load} allClients={entries.map(e=>e.client)}/>:area==='logistics'?<CrmLogistics entries={entries.filter(e=>!owner||e.client.owner_id===owner)} plans={plans} source={dataSource} onSaved={load}/>:area==='tasks'?<CrmTasks source={dataSource} clients={clients} currentUserId={currentUserId} scopeOwnerId={canViewAll?owner:currentUserId}/>:area==='contacts'?<div className="crm-contacts"><div className="crm-controls"><label className="crm-search"><Search size={18}/><input aria-label="Buscar contactos del CRM" placeholder="Nombre, correo, comuna o etiqueta…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Responsable</th><th>Correo y teléfono</th><th>Origen</th><th>Etiquetas</th><th>Proyectos</th></tr></thead><tbody>{contacts.map(entry=><tr key={entry.client.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><small>{clientRef(entry.client.crm_number)} · {entry.client.details.commune||'Comuna pendiente'}</small></td><td><CrmOwnerBadge client={entry.client}/></td><td>{entry.client.details.email||'Sin correo'}<small>{entry.client.details.phone||'Sin teléfono'}</small></td><td>{contactSources[channelOf(entry)]}</td><td>{entry.contactProfile?.tags.join(', ')||'Sin etiquetas'}</td><td>{entries.filter(e=>e.client.id===entry.client.id&&e.kind==='project').length}</td></tr>)}</tbody></table></div>{!contacts.length&&<p className="crm-empty">{loading?'Cargando contactos…':clients.length?'No hay contactos que coincidan con la búsqueda.':'Crea tu primer lead para comenzar la cartera.'}</p>}</div>:<>
     <div className="deal-summary" aria-label="Resumen de la vista filtrada">
      <div><TrendingUp/><span>Abiertas</span><strong>{loading?'—':active.length}</strong></div>
      <div title="Última cotización de cada proyecto abierto"><Wallet/><span>Valor en gestión</span><strong>{loading?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></div>

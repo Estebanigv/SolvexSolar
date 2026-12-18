@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createHmac,createHash} from 'node:crypto';
+import {verifyMeta,incoming,voice} from '../lib/whatsapp-incoming';
+import {GET,POST} from '../app/api/whatsapp/webhook/route';
+const text={id:'wamid.1',from:'56900000000',type:'text',timestamp:'1797553920',text:{body:'Consulta'},referral:{source_type:'ad',source_id:'888',headline:'Solar'}};
+const value={metadata:{phone_number_id:'123'},messaging_product:'whatsapp',messages:[text,{...text,id:'wamid.2',type:'audio',text:undefined,referral:undefined,audio:{id:'321'}}]};
+const payload={object:'whatsapp_business_account',entry:[{id:'456',changes:[{field:'messages',value}]}]};
+const raw=Buffer.from(JSON.stringify(payload));
+const signature='sha256='+createHmac('sha256','test').update(raw).digest('hex');
+assert.ok(verifyMeta(raw,signature,'test'));
+assert.ok(!verifyMeta(Buffer.from('wrong'),signature,'test'));
+assert.ok(!verifyMeta(raw,null,'test'));
+assert.equal(incoming(payload,'unknown','123').length,0);
+assert.equal(incoming(payload,'456','other').length,0);
+const [a,b]=incoming(payload,'456','123');
+assert.equal(a.ad,'888');assert.equal(b.ad,undefined);
+assert.equal(a.thread,b.thread);assert.notEqual(a.id,b.id);
+assert.equal(a.id,incoming(payload,'456','123')[0].id);
+assert.equal(b.attachment,'voice');
+assert.equal(incoming({...payload,entry:[{id:'456',changes:[{field:'messages',value:{...value,messages:undefined,statuses:[{}]}}]}]},'456','123').length,0);
+async function test(){
+  delete process.env.WHATSAPP_ENABLED;
+  const request=new Request('https://example.test/api/whatsapp/webhook');
+  assert.equal(GET(request).status,404);assert.equal((await POST(request)).status,404);
+  Object.assign(process.env,{WHATSAPP_ENABLED:'true',WHATSAPP_APP_SECRET:'test',WHATSAPP_WABA_ID:'456',WHATSAPP_PHONE_NUMBER_ID:'123',WHATSAPP_ACCESS_TOKEN:'dummy',WHATSAPP_VERIFY_TOKEN:'x'.repeat(32),WHATSAPP_GRAPH_VERSION:'v1.0',WHATSAPP_REVIEWER_ID:'reviewer',SUPABASE_SECRET_KEY:'dummy'});
+  assert.equal(GET(request).status,403);assert.equal((await POST(new Request(request.url))).status,403);
+  assert.equal(await GET(new Request(request.url+'?hub.mode=subscribe&hub.challenge=456&hub.verify_token='+'x'.repeat(32))).text(),'456');
+  const bytes=Buffer.alloc(200,42);
+  const digest=createHash('sha256').update(bytes).digest('hex');
+  let url='https://lookaside.fbsbx.com/media';
+  global.fetch=async input=>String(input).startsWith('https://graph.facebook.com/')?Response.json({url,mime_type:'audio/ogg; codecs=opus',file_size:200,sha256:digest}):new Response(bytes);
+  assert.equal((await voice({id:'321'},'123','v1.0','test')).checksum,digest);
+  await assert.rejects(()=>voice({id:'321',sha256:'broken'},'123','v1.0','test'));
+  url='https://example.org/';
+  await assert.rejects(()=>voice({id:'321'},'123','v1.0','test'));
+  console.log('WhatsApp · firmas, línea, anuncio, reintentos, audios y modo desactivado OK');
+}
+void test();

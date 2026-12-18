@@ -26,13 +26,13 @@ export function SolarInfo({item:r}:{item:Intake}){
   ['Motivo de pérdida',s.loss],['Gasto mensual',s.spend],['Instalación',s.site],['Inversión',s.intent],
   ['Ubicación',[r.customer.commune,r.customer.region].filter(Boolean).join(', ')],
   ['Origen',[contactSources[s.channel],s.form].filter(Boolean).join(' · ')],['Campaña',s.campaign],['Contenido',s.content],[web?'Fuente de campaña':'Anuncio',s.ad],
-  ['Etiquetas',s.tags.join(', ')],[web?'Mensaje del cliente':'Última nota visible',s.note],
+  ['Etiquetas',s.tags.join(', ')],[web||r.id.startsWith('SVX-WA-')?'Mensaje del cliente':'Última nota visible',s.note],
  ];
  return <section className="crm-detail-section solar-info">
   <h3>{web?'Solicitud de solvexsolar.cl':'Ficha solar de ingreso'}</h3>
   {s.invalidWhatsapp&&<p role="status">Número de WhatsApp marcado como inválido. Verifica el teléfono antes de contactar.</p>}
   <dl>{values.filter(([,v])=>v).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-  {web||r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Consultar origen en LaunchPro (requiere acceso) <ArrowUpRight size={15}/></a>}
+  {web||r.id.startsWith('SVX-WA-')||r.id.startsWith('demo-')?null:<a href={'https://app.getlaunchpro.com/v2/location/k2R9j4MPy9egmim3u3F9/contacts/detail/'+encodeURIComponent(r.id)} target="_blank" rel="noreferrer">Consultar origen en LaunchPro (requiere acceso) <ArrowUpRight size={15}/></a>}
  </section>
 }
 
@@ -87,13 +87,14 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
 
 export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Props){
  const webCount=pending.filter(fromWebsite).length;
- const [scope,setScope]=useState(webCount?'web':pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
+ const waCount=pending.filter(r=>r.id.startsWith('SVX-WA-')).length;
+ const [scope,setScope]=useState(webCount?'web':waCount?'whatsapp':pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
  const [review,setReview]=useState<Intake|null>(null),[message,setMessage]=useState('');
  const rows=intakeRows(entries,pending);
- const tabs:[string,string,number][]=[['web','Web por asignar',webCount],['review','Mi revisión',pending.length-webCount],['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
+ const tabs:[string,string,number][]=[['web','Web por asignar',webCount],...(waCount||scope==='whatsapp'?[['whatsapp','WhatsApp por asignar',waCount] as [string,string,number]]:[]),['review','Mi revisión',pending.length-webCount-waCount],['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
  function chooseTab(id:string){setScope(id);setStep('');setQuery('');setIntent('');setChannel('');setMessage('')}
  const inScope=rows.filter(({item:r})=>
-  (scope==='all'||(scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')))&&
+  (scope==='all'||(scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')&&r.id.startsWith('SVX-WA-')===(scope==='whatsapp')))&&
   (!intent||investment(r)===intent)&&(!channel||r.solar.channel===channel)&&intakeSearch(r,query));
  const filtered=inScope.filter(({item})=>!step||original(item)===step);
  const stages=[...new Set([...sourceStages,...inScope.map(({item})=>original(item))])].map(name=>({name,count:inScope.filter(({item})=>original(item)===name).length})).filter(s=>s.count);
