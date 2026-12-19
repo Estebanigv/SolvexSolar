@@ -137,15 +137,16 @@ function demoMessages(updatedAt:string){
 export function Conversation({entry,archive,onOpen,onBack}:{entry:CrmEntry;archive:boolean;onOpen?:(entry:CrmEntry)=>void;onBack?:()=>void}){
   return <Thread entry={entry} archive={archive} onOpen={onOpen} onBack={onBack}/>;
 }
-export function ReviewConversation({item,archive}:{item:Intake;archive:boolean}){
+type ReviewSource=Pick<Intake,'id'|'received_at'|'customer'>&{linked?:boolean};
+export function ReviewConversation({item,archive}:{item:ReviewSource;archive:boolean}){
   return <Thread key={item.id} review={item} archive={archive}/>;
 }
-type ThreadProps=({entry:CrmEntry;review?:never}|{entry?:never;review:Intake}) & {
+type ThreadProps=({entry:CrmEntry;review?:never}|{entry?:never;review:ReviewSource}) & {
   archive:boolean;onOpen?:(entry:CrmEntry)=>void;onBack?:()=>void;
 };
 function Thread({entry,review,archive,onOpen,onBack}:ThreadProps){
   const {name,phone}=entry?entry.client.details:review.customer;
-  const {items,error,again}=useArchive<Message>(entry?entry.client.id:review.id,archive,!!review);
+  const {items,error,again}=useArchive<Message>(entry?entry.client.id:review.id,archive,!!review&&!review.linked);
   const [draft,setDraft]=useState('');
   const [query,setQuery]=useState('');
   const [showSearch,setShowSearch]=useState(false);

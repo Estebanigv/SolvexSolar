@@ -6,6 +6,7 @@ import type {Followup} from '@/lib/followup';
 import type {WorkPlan} from '@/lib/crm-pipeline';
 import type {ContactProfile} from '@/lib/crm-work';
 import {requireCrmClient,requireCrmMember} from '@/lib/supabase/crm-access';
+import {reviewCount} from '@/lib/supabase/crm-reviews';
 
 export async function GET(){return protectedApi(async()=>{
   const {db,user,profile,canViewAll}=await requireCrmMember();
@@ -28,7 +29,7 @@ export async function GET(){return protectedApi(async()=>{
     }
     throw new AccessError('La cartera supera el tamaño de esta vista. Solicita una vista paginada antes de continuar.',422);
   }
-  const [clients,quotes,leads,profiles,plans,intake]=await Promise.all([
+  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes]=await Promise.all([
     // RLS returns only assigned reviews and snapshots for visible, active clients.
     read<CrmClient>('clients','id,details,crm_number,created_at,updated_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)',true),
     read<Omit<CrmQuote,'payload'>&{folio:string;total:number}>('quotes','id,client_id,project_id,created_at,sent_on,sent_channel,sent_recorded_at,email_reply_on,is_test,owner_id,folio:payload->>folio,total:payload->calculation->total,client:clients!inner(owner_id,deleted_at)',true),
@@ -36,6 +37,7 @@ export async function GET(){return protectedApi(async()=>{
     read<ContactProfile>('crm_contact_profiles','client_id,source,tags,priority,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<WorkPlan>('crm_logistics','opportunity_id,client_id,kind,approval,approved_on,origin,destination,drive_minutes,planned_on,installed_on,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<Intake>('crm_intake','id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage,chat_review_by,chat_observer_id'),
+    reviewCount(db,canViewAll&&profile.role==='admin'),
   ]);
   const projectIds=[...new Set(quotes.filter(q=>!q.is_test).map(q=>q.project_id))];
   const followups:(Followup&{project_id:string})[]=[];
@@ -48,7 +50,7 @@ export async function GET(){return protectedApi(async()=>{
   }
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
-  return Response.json({plans,canViewAll,canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),entries:attachIntake(buildCrmEntries(clients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}))},{headers:privateHeaders});
+  return Response.json({plans,pendingQuotes,canViewAll,canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),entries:attachIntake(buildCrmEntries(clients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}))},{headers:privateHeaders});
 })}
 
 export async function PUT(request:Request){return protectedApi(async()=>{

@@ -32,6 +32,12 @@ export function createPreviewSource():CrmSource{
     const notes=new Map<string,CrmNote[]>([[rows[0].client.id,[{id:'demo-note-1',body:'Contacto de ejemplo: solicita evaluar paneles para su vivienda. Pedir la última cuenta de luz antes de preparar la propuesta.',created_at:day(-1)+'T15:00:00Z',author_id:'demo',author:{full_name:'Equipo de ejemplo'}}]]]);
     let tasks:CrmTask[]=rows.slice(0,4).map((row,i)=>({id:`10000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,client_id:row.client.id,title:['Llamar para conocer el consumo','Coordinar visita técnica','Preparar propuesta con batería','Revisar condiciones de instalación'][i],kind:i===1?'visit':i===2?'proposal':'call',due_on:i===0?day(-1):day(0),priority:i===0?'high':'normal',details:'Tarea de ejemplo para revisar la agenda.',status:'pending',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),updated_by:'demo',completed_at:null,client:row.client}));
     const trashed=new Set<string>();
+    const reviews:import('../../crm-quote-reviews').ReviewItem[]=rows.slice(3,5).map((entry,i)=>({
+      project_id:entry.id,quote_id:entry.quoteId!,client_id:entry.client.id,can_review:true,
+      reason:i?'Confirmar el destinatario de esta propuesta.':'El historial no acredita el envío de esta versión.',
+      decision_note:null,reviewed_at:null,versions:[{id:entry.quoteId!,folio:entry.folio!,created_at:entry.updatedAt,issued_at:null}],
+      chats:i?[]:[{id:entry.client.id,name:entry.client.details.name,linked:true,verified:true,folio:null}]
+    }));
     return {
       recordSend:async(quoteId,sentOn,channel)=>{rows=rows.map(r=>r.quoteId===quoteId?{...r,lastSentOn:sentOn,stage:r.stage==='draft'?'sent':r.stage,lastEmail:channel==='email'?{quoteId,folio:r.folio!,sentOn,recordedAt:new Date().toISOString(),replyOn:null}:r.lastEmail}:r)},
       reply:async(clientId,email,replyOn)=>{rows=rows.map(r=>r.client.id===clientId&&r.lastEmail?.quoteId===email.quoteId?{...r,lastEmail:{...email,replyOn}}:r)},
@@ -53,7 +59,13 @@ export function createPreviewSource():CrmSource{
        }else if(decision==='linked')rows=rows.map(r=>r.client.id===target?{...r,intake:[...r.intake??[],{...item,client_id:target,resolution:decision}]}:r);
        pendingIntake=pendingIntake.filter(r=>r.id!==id);
       },
-      load:async()=>({pendingIntake,plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
+      reviews:async()=>reviews.filter(r=>!trashed.has(r.client_id)),
+      finishReview:async(project,quote,note)=>{
+        const item=reviews.find(r=>r.project_id===project&&r.quote_id===quote&&!r.reviewed_at);
+        if(!item)throw Error('Revisión no disponible.');
+        return Object.assign(item,{decision_note:note,reviewed_at:new Date().toISOString()});
+      },
+      load:async()=>({pendingQuotes:reviews.filter(r=>!trashed.has(r.client_id)&&!r.reviewed_at).length,pendingIntake,plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
       create:async details=>{const id=crypto.randomUUID();rows=[{id,kind:'lead',stage:'new',client:{id,details,crm_number:nextNumber++,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),owner_id:'sales-a',owner:{full_name:'Ejecutivo de ejemplo'}},nextContact:null,expected:null,amount:null,quoteId:null,folio:null,revisions:0,updatedAt:new Date().toISOString()},...rows]},
       notes:async(id,offset)=>({notes:(notes.get(id)??[]).slice(offset,offset+50),total:(notes.get(id)??[]).length}),
       addNote:async(id,body)=>{const note:CrmNote={id:crypto.randomUUID(),body,created_at:new Date().toISOString(),author_id:'demo',author:{full_name:'Equipo de ejemplo'}};notes.set(id,[note,...notes.get(id)??[]]);return {note}},
