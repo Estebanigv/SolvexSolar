@@ -90,7 +90,8 @@ function VoicePlayer({message:m}:{message:Message}){
   const [failed,setFailed]=useState(false);
   return <><audio controls preload="none" aria-label={'Nota de voz del '+day(m.sent_at)}
     src={'/api/crm/conversations/audio?message='+encodeURIComponent(m.id)}
-    onLoadStart={()=>{setBusy(true);setFailed(false)}} onWaiting={()=>setBusy(true)}
+    onPlay={({currentTarget})=>{setBusy(currentTarget.readyState<currentTarget.HAVE_FUTURE_DATA);setFailed(false)}}
+    onWaiting={({currentTarget})=>setBusy(!currentTarget.paused)}
     onCanPlay={()=>setBusy(false)} onPlaying={()=>setBusy(false)} onPause={()=>setBusy(false)}
     onError={()=>{setBusy(false);setFailed(true)}}/>
     {busy&&<span role="status" className="svx-loading"><LoaderCircle size={14} className="svx-spin"/> Cargando audio…</span>}
