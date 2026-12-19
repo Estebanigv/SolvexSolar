@@ -2,7 +2,7 @@ import {attachIntake,type Intake} from '@/lib/crm-intake';
 import {z} from 'zod';
 import {protectedApi} from '@/lib/supabase/api';
 import {checkOrigin,privateHeaders,AccessError,databaseError} from '@/lib/supabase/server';
-import {buildCrmEntries,leadFollowupSchema,type CrmClient,type CrmQuote,type CrmLead} from '@/lib/crm';
+import {buildCrmEntries,commercialClients,leadFollowupSchema,type CrmClient,type CrmQuote,type CrmLead} from '@/lib/crm';
 import type {Followup} from '@/lib/followup';
 import type {WorkPlan} from '@/lib/crm-pipeline';
 import type {ContactProfile} from '@/lib/crm-work';
@@ -12,11 +12,12 @@ import {reviewCount} from '@/lib/supabase/crm-reviews';
 export async function GET(){return protectedApi(async()=>{
   const {db,user,profile,canViewAll}=await requireCrmMember();
   // Read every page, rather than silently omitting older leads or quote revisions.
-  async function read<T>(table:string,columns:string,active=false,projectIds?:string[]):Promise<T[]>{
+  async function read<T>(table:string,columns:string,active:boolean|'abandoned'=false,projectIds?:string[]):Promise<T[]>{
     const rows:T[]=[];
     for(let offset=0;offset<20000;offset+=500){
       let query=db.from(table).select(columns).order(['crm_leads','crm_contact_profiles'].includes(table)?'client_id':table==='quote_followups'?'project_id':table==='crm_logistics'?'opportunity_id':'id').range(offset,offset+499);
-      if(active)query=query.is('deleted_at',null);
+      if(active==='abandoned')query=query.not('deleted_at','is',null);
+      else if(active)query=query.is('deleted_at',null);
       if(table==='clients'&&!canViewAll)query=query.eq('owner_id',user.id);
       if(['quotes','crm_leads','crm_contact_profiles','crm_logistics'].includes(table)){
         query=query.is('client.deleted_at',null);
@@ -30,17 +31,20 @@ export async function GET(){return protectedApi(async()=>{
     }
     throw new AccessError('La cartera supera el tamaño de esta vista. Solicita una vista paginada antes de continuar.',422);
   }
-  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes]=await Promise.all([
+  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes,abandoned]=await Promise.all([
     // RLS returns only assigned reviews and snapshots for visible, active clients.
     read<CrmClient>('clients','id,details,crm_number,created_at,updated_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)',true),
-    read<Omit<CrmQuote,'payload'>&{folio:string;total:number}>('quotes','id,client_id,project_id,created_at,sent_on,sent_channel,sent_recorded_at,email_reply_on,is_test,owner_id,folio:payload->>folio,total:payload->calculation->total,client:clients!inner(owner_id,deleted_at)',true),
+    read<Omit<CrmQuote,'payload'>&{folio:string;total:number}>('quotes','id,client_id,project_id,created_at,sent_on,sent_channel,sent_recorded_at,email_reply_on,is_test,deleted_at,owner_id,folio:payload->>folio,total:payload->calculation->total,client:clients!inner(owner_id,deleted_at)'),
     read<CrmLead>('crm_leads','client_id,status,stage_since,next_contact,expected_close,lost_reason,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<ContactProfile>('crm_contact_profiles','client_id,source,tags,priority,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<WorkPlan>('crm_logistics','opportunity_id,client_id,kind,approval,approved_on,origin,destination,drive_minutes,planned_on,installed_on,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<Intake>('crm_intake','id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage,chat_review_by,chat_observer_id'),
     reviewCount(db,canViewAll&&profile.role==='admin'),
+    profile.role==='admin'?read<CrmClient>('clients','id,details,crm_number,updated_at,deleted_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)','abandoned'):[],
   ]);
-  const projectIds=[...new Set(quotes.filter(q=>!q.is_test).map(q=>q.project_id))];
+  const activeClients=commercialClients(clients,quotes,leads,intake);
+  const activeIds=new Set(activeClients.map(c=>c.id));
+  const projectIds=[...new Set(quotes.filter(q=>!q.is_test&&!q.deleted_at).map(q=>q.project_id))];
   const followups:(Followup&{project_id:string})[]=[];
   // Bound concurrency while avoiding a serial round trip per hundred projects.
   for(let start=0;start<projectIds.length;start+=400){
@@ -51,7 +55,7 @@ export async function GET(){return protectedApi(async()=>{
   }
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
-  return Response.json({plans,pendingQuotes,canViewAll,canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),entries:attachIntake(buildCrmEntries(clients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}))},{headers:privateHeaders});
+  return Response.json({abandoned,plans:plans.filter(p=>activeIds.has(p.client_id)),pendingQuotes,canViewAll,canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),entries:attachIntake(buildCrmEntries(activeClients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}))},{headers:privateHeaders});
 })}
 
 export async function PATCH(request:Request){return protectedApi(async()=>{

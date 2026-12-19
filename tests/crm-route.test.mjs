@@ -3,9 +3,11 @@ import {build} from 'esbuild';
 import {createRequire} from 'node:module';
 import {createClient} from '@supabase/supabase-js';
 const require=createRequire(import.meta.url);
-for(const [name,path] of [['reviews','app/api/crm/quote-reviews/route.ts'],['files','app/api/crm/conversations/file/route.ts'],['inbox','app/api/crm/conversations/route.ts'],['voice','app/api/crm/conversations/audio/route.ts'],['crm','app/api/crm/route.ts'],['notes','app/api/crm/notes/route.ts'],['tasks','app/api/crm/tasks/route.ts'],['contact','app/api/crm/contact/route.ts'],['followup','app/api/projects/[id]/followup/route.ts'],['crmFollowup','app/api/crm/projects/[id]/followup/route.ts'],['assignment','app/api/crm/assignment/route.ts']]){
+for(const [name,path] of [['managementHistory','app/api/quote-history/route.ts'],['reviews','app/api/crm/quote-reviews/route.ts'],['files','app/api/crm/conversations/file/route.ts'],['inbox','app/api/crm/conversations/route.ts'],['voice','app/api/crm/conversations/audio/route.ts'],['crm','app/api/crm/route.ts'],['notes','app/api/crm/notes/route.ts'],['tasks','app/api/crm/tasks/route.ts'],['contact','app/api/crm/contact/route.ts'],['followup','app/api/projects/[id]/followup/route.ts'],['crmFollowup','app/api/crm/projects/[id]/followup/route.ts'],['assignment','app/api/crm/assignment/route.ts']]){
   await build({entryPoints:[path],outfile:`.sites-runtime/${name}-route-test.cjs`,bundle:true,platform:'node',format:'cjs',plugins:[{
     name:'crm-database-test',setup(build){
+      build.onResolve({filter:/^@\/lib\/supabase\/config$/},()=>({path:'config',namespace:'config-test'}));
+      build.onLoad({filter:/.*/,namespace:'config-test'},()=>({contents:'export const usesSupabase=true'}));
       build.onResolve({filter:/^(?:@\/lib\/supabase\/server|\.\/server)$/},()=>({path:'server',namespace:'crm-test'}));
       build.onLoad({filter:/.*/,namespace:'crm-test'},()=>({loader:'js',contents:`
         export class AccessError extends Error{constructor(message,status){super(message);this.status=status}}
@@ -98,6 +100,7 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
   if(url.pathname.endsWith('/clients')){
     assert.equal(url.searchParams.get('owner_id'),globalThis.__crmRoute.supervisor?null:'eq.'+userId);
     if(url.searchParams.has('id'))return Response.json(globalThis.__crmRoute.foreign?null:{id});
+    if(url.searchParams.get('deleted_at')==='not.is.null')return Response.json([{id:'gone',owner_id:userId,deleted_at:'2026-11-05'}]);
     assert.equal(url.searchParams.get('deleted_at'),'is.null');
     const offset=Number(url.searchParams.get('offset'));
     return Response.json(offset===0?Array.from({length:500},(_,i)=>({id:`client-${i}`,owner_id:'owner',details:{name:`Client ${i}`},updated_at:'2026-10-26T12:00:00Z'})):[{id:'older-client',owner_id:'owner',details:{name:'Older client'},updated_at:'2026-01-01T12:00:00Z'}]);
@@ -106,6 +109,9 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
     assert.equal(url.searchParams.get('offset'),'50');
     assert.equal(url.searchParams.get('limit'),'50');
     return new Response('[]',{headers:{'content-type':'application/json','content-range':'*/50'}});
+  }
+  if(url.pathname.endsWith('/quotes')&&url.searchParams.get('select')?.includes('purge_started_at')){
+    return new Response('[]',{headers:{'content-type':'application/json','content-range':'*/0'}});
   }
   if(url.pathname.endsWith('/quotes')){
     assert.equal(url.searchParams.get('client.owner_id'),globalThis.__crmRoute.supervisor?null:'eq.'+userId);
@@ -173,8 +179,21 @@ globalThis.__crmRoute={db,userId};
 }
 const request=(method,body,origin='https://crm.test')=>new Request('https://crm.test/api/crm',{method,headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
 try{
+  const history=require('../.sites-runtime/managementHistory-route-test.cjs');
+  for(const activeOnly of [true,false]){
+    const start=requests.length;
+    const response=await history.GET(new Request('https://crm.test/api/quote-history?view=list&activeOnly='+activeOnly));
+    assert.equal(response.status,200);
+    const params=requests.slice(start).find(r=>r.url.pathname.endsWith('/quotes')).url.searchParams;
+    assert.equal(params.get('select').includes('client:clients!inner(deleted_at)'),activeOnly);
+    assert.equal(params.get('client.deleted_at'),activeOnly?'is.null':null);
+    assert.equal(params.get('is_test'),activeOnly?'eq.false':null);
+    assert.equal(params.get('deleted_at'),'is.null');
+  }
+  requests.length=0;
   const response=await route.GET();assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
   const initial=await response.json();assert.equal(initial.entries.length,501,'Read older client pages');assert.equal(initial.currentUserId,userId,'Identity for My leads comes from the server');
+  assert.deepEqual(initial.abandoned,[]);
   assert.equal(initial.canTrashLeads,false,'Sales cannot delete leads');
   const edit={client_id:id,status:'qualified',next_contact:null,expected:'2026-10-26T12:00:00Z'};
   assert.equal((await route.PUT(request('PUT',edit))).status,409);
@@ -231,7 +250,7 @@ try{
   globalThis.__crmRoute.stale=true;
   assert.equal((await reviews.PATCH(request('PATCH',reviewBody))).status,409);
   delete globalThis.__crmRoute.stale;
-  const supervised=await route.GET();assert.equal(supervised.status,200);const admin=await supervised.json();assert.equal(admin.canViewAll,true);assert.equal(admin.canTrashLeads,true);
+  const supervised=await route.GET();assert.equal(supervised.status,200);const admin=await supervised.json();assert.equal(admin.canViewAll,true);assert.equal(admin.canTrashLeads,true);assert.equal(admin.abandoned.length,1);
   globalThis.__crmRoute.role='sales';
   assert.equal(admin.pendingQuotes,1);
   assert.equal((await reviews.GET()).status,403);
@@ -243,6 +262,9 @@ try{
   assert.equal((await crmFollowup.PUT(request('PUT',{...edit,status:'visit'}),context)).status,409);
   globalThis.__crmRoute.supervisor=false;
   globalThis.__crmRoute.role='admin';
+  const limitedAdmin=await (await route.GET()).json();
+  assert.equal(limitedAdmin.abandoned.length,1);
+  assert.equal(limitedAdmin.abandoned[0].owner_id,userId);
   assert.equal((await reviews.GET()).status,403);
   assert.equal((await reviews.PATCH(request('PATCH',reviewBody))).status,403);
   delete globalThis.__crmRoute.role;

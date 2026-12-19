@@ -31,7 +31,7 @@ export function createPreviewSource():CrmSource{
       solar:{...pendingIntake[0].solar,owner:'',source:'solvexsolar.cl',channel:'website',form:'Solicitud web',stage:'Solicitud web',intent:'',value:0,service:'Hogar',spend:'$85.000 CLP',connection:'Sí',attachments:1,note:'Quiero evaluar paneles en mi casa.'}});
     const notes=new Map<string,CrmNote[]>([[rows[0].client.id,[{id:'demo-note-1',body:'Contacto de ejemplo: solicita evaluar paneles para su vivienda. Pedir la última cuenta de luz antes de preparar la propuesta.',created_at:day(-1)+'T15:00:00Z',author_id:'demo',author:{full_name:'Equipo de ejemplo'}}]]]);
     let tasks:CrmTask[]=rows.slice(0,4).map((row,i)=>({id:`10000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,client_id:row.client.id,title:['Llamar para conocer el consumo','Coordinar visita técnica','Preparar propuesta con batería','Revisar condiciones de instalación'][i],kind:i===1?'visit':i===2?'proposal':'call',due_on:i===0?day(-1):day(0),priority:i===0?'high':'normal',details:'Tarea de ejemplo para revisar la agenda.',status:'pending',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),updated_by:'demo',completed_at:null,client:row.client}));
-    const trashed=new Set<string>();
+    const trashed=new Map<string,string>();
     const reviews:import('../../crm-quote-reviews').ReviewItem[]=rows.slice(3,5).map((entry,i)=>({
       project_id:entry.id,quote_id:entry.quoteId!,client_id:entry.client.id,can_review:true,
       reason:i?'Confirmar el destinatario de esta propuesta.':'El historial no acredita el envío de esta versión.',
@@ -43,7 +43,7 @@ export function createPreviewSource():CrmSource{
       reply:async(clientId,email,replyOn)=>{rows=rows.map(r=>r.client.id===clientId&&r.lastEmail?.quoteId===email.quoteId?{...r,lastEmail:{...email,replyOn}}:r)},
       routeTime:async()=>{throw Error('En la demostración puedes abrir la ruta en Maps e ingresar sus minutos.')},
       savePlan:async input=>{const item={...input,updated_at:new Date().toISOString()};plans=[...plans.filter(p=>p.opportunity_id!==input.opportunity_id),item]},
-      move:async({id},action)=>{if(action==='trash')trashed.add(id);else trashed.delete(id);return {id}},
+      move:async({id},action)=>{if(action==='trash')trashed.set(id,new Date().toISOString());else trashed.delete(id);return {id}},
       team:async()=>({members:[{id:'sales-a',full_name:'Ejecutivo de ejemplo'},{id:'sales-b',full_name:'Asesora de ejemplo'}]}),
       reassign:async values=>{const owner={full_name:values.new_owner_id==='sales-a'?'Ejecutivo de ejemplo':'Asesora de ejemplo'};rows=rows.map(r=>r.client.id===values.client_id?{...r,client:{...r.client,owner_id:values.new_owner_id,owner}}:r);tasks=tasks.map(t=>t.client_id===values.client_id&&t.client?{...t,client:{...t.client,owner_id:values.new_owner_id,owner}}:t);return {client_id:values.client_id,owner_id:values.new_owner_id}},
       tasks:async(clientId,status,offset)=>{const filtered=tasks.filter(t=>!trashed.has(t.client_id)&&(!clientId||t.client_id===clientId)&&(status==='all'||t.status===status));return {tasks:filtered.slice(offset,offset+100),total:filtered.length}},
@@ -65,7 +65,7 @@ export function createPreviewSource():CrmSource{
         if(!item)throw Error('Revisión no disponible.');
         return Object.assign(item,{decision_note:note,reviewed_at:new Date().toISOString()});
       },
-      load:async()=>({pendingQuotes:reviews.filter(r=>!trashed.has(r.client_id)&&!r.reviewed_at).length,pendingIntake,plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
+      load:async()=>({abandoned:rows.filter(r=>trashed.has(r.client.id)).map(r=>({...r.client,deleted_at:trashed.get(r.client.id)})),pendingQuotes:reviews.filter(r=>!trashed.has(r.client_id)&&!r.reviewed_at).length,pendingIntake,plans,entries:rows.filter(r=>!trashed.has(r.client.id)),canViewAll:true,canTrashLeads:true,currentUserId:'sales-a'}),save:async(entry,stage,date,closing)=>{rows=rows.map(r=>r.id===entry.id?{...r,stage,nextContact:date,...(closing?{expectedClose:closing.expected_close,lostReason:closing.lost_reason}:{}),expected:new Date().toISOString(),updatedAt:new Date().toISOString()}:r)},
       create:async details=>{const id=crypto.randomUUID();rows=[{id,kind:'lead',stage:'new',client:{id,details,crm_number:nextNumber++,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),owner_id:'sales-a',owner:{full_name:'Ejecutivo de ejemplo'}},nextContact:null,expected:null,amount:null,quoteId:null,folio:null,revisions:0,updatedAt:new Date().toISOString()},...rows]},
       notes:async(id,offset)=>({notes:(notes.get(id)??[]).slice(offset,offset+50),total:(notes.get(id)??[]).length}),
       addNote:async(id,body)=>{const note:CrmNote={id:crypto.randomUUID(),body,created_at:new Date().toISOString(),author_id:'demo',author:{full_name:'Equipo de ejemplo'}};notes.set(id,[note,...notes.get(id)??[]]);return {note}},

@@ -1,6 +1,6 @@
 'use client';
 import {useRef,useState,useEffect,useMemo} from 'react';
-import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Trash2,TriangleAlert} from 'lucide-react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
 import {contactIndicator} from '@/lib/crm-views';
 import {attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -42,8 +42,8 @@ export function DeleteLeadButton({entry,onDelete,busy,compact=false}:{
 }){
  if(!onDelete||entry.kind!=='lead')return null;
  return <button type="button" className={'crm-delete-lead'+(compact?' crm-card-delete':'')}
-   disabled={busy} title="Eliminar lead" aria-label={'Eliminar lead de '+entry.client.details.name}
-   onClick={()=>onDelete(entry)}><Trash2 size={16} aria-hidden="true"/>{!compact&&'Eliminar lead'}</button>;
+   disabled={busy} title="Marcar como abandonado" aria-label={'Marcar como abandonado a '+entry.client.details.name}
+   onClick={()=>onDelete(entry)}><Archive size={16} aria-hidden="true"/>{!compact&&'Abandonar'}</button>;
 }
 type Props={
  onDelete?:(entry:CrmEntry)=>void;

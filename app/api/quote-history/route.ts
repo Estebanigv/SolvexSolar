@@ -13,7 +13,12 @@ export async function GET(request:Request){return protectedApi(async()=>{
   const basis=z.enum(['created','sent']).parse(url.searchParams.get('basis')??'sent');
   const offset=z.coerce.number().int().min(0).max(100000).parse(url.searchParams.get('offset')??0);
   const {db}=await requireMember(view==='trash');
-  let query=db.from('quotes').select('purge_started_at,is_test,project_id,parent_quote_id,payload,owner_id,created_at,sent_on,sent_channel,deleted_at,owner:profiles!quotes_owner_id_fkey(id,full_name,email,identification_color)',{count:'exact'});
+  const activeOnly=view==='list'&&url.searchParams.get('activeOnly')==='true';
+  const columns='purge_started_at,is_test,project_id,parent_quote_id,payload,owner_id,created_at,sent_on,sent_channel,deleted_at,owner:profiles!quotes_owner_id_fkey(id,full_name,email,identification_color)';
+  let query=activeOnly
+    ?db.from('quotes').select(`${columns},client:clients!inner(deleted_at)` as const,{count:'exact'})
+    :db.from('quotes').select(columns,{count:'exact'});
+  if(activeOnly)query=query.eq('is_test',false).is('client.deleted_at',null);
   query=view==='trash'?query.not('deleted_at','is',null):query.is('deleted_at',null);
   if(view==='calendar'){
     const month=z.string().regex(/^(20\d{2})-(0[1-9]|1[0-2])$/).parse(url.searchParams.get('month'));

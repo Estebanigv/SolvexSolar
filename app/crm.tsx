@@ -1,13 +1,13 @@
 'use client';
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowUpRight,CalendarDays,SlidersHorizontal,TrendingUp,Wallet,Trophy,LayoutGrid,List,Plus,RefreshCw,Search,Trash2,Users} from 'lucide-react';
+import {ArrowUpRight,CalendarDays,SlidersHorizontal,TrendingUp,Wallet,Trophy,LayoutGrid,List,Plus,RefreshCw,Search,Archive,RotateCcw,Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {toast} from 'sonner';
 import {crmOwnershipNotice} from '@/lib/crm-ownership';
 import {CrmOwnerBadge,CrmOwnershipNotice} from './crm-ownership';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {crmStages,leadStages,projectStages,closedCrmEntry,contactDue,filterCrmEntries,findCrmTarget,type CrmTarget,type CrmEntry,type CrmStage,type CrmNote} from '@/lib/crm';
+import {crmStages,leadStages,projectStages,closedCrmEntry,contactDue,filterCrmEntries,findCrmTarget,type CrmClient,type CrmTarget,type CrmEntry,type CrmStage,type CrmNote} from '@/lib/crm';
 import {CrmTasks} from './crm-tasks';
 import {Conversations} from './crm-conversations';
 import {CrmDetail} from './crm-detail';
@@ -34,7 +34,7 @@ export type CrmSource=CrmWorkSource&{
   resolveIntake?:(item:string,decision:'linked'|'created'|'archived',target:string|null)=>Promise<unknown>;
   reviews?:(signal:AbortSignal)=>Promise<ReviewItem[]>;
   finishReview?:(project:string,quote:string,note:string)=>Promise<Pick<ReviewItem,'decision_note'|'reviewed_at'>>;
-  load:()=>Promise<{entries:CrmEntry[];pendingQuotes?:number|null;pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
+  load:()=>Promise<{entries:CrmEntry[];abandoned?:CrmClient[];pendingQuotes?:number|null;pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
   recordSend:(quoteId:string,sentOn:string,channel:'email'|'whatsapp'|'other')=>Promise<unknown>;
   reply:(clientId:string,email:SentEmail,replyOn:string)=>Promise<unknown>;
   savePlan:(values:PlanInput)=>Promise<unknown>;
@@ -87,6 +87,8 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [entries,setEntries]=useState<CrmEntry[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [canViewAll,setCanViewAll]=useState(false),[owner,setOwner]=useState(''),[currentUserId,setCurrentUserId]=useState('');
   const [canTrashLeads,setCanTrashLeads]=useState(false),[deleting,setDeleting]=useState<CrmEntry|null>(null);
+  const [abandoned,setAbandoned]=useState<CrmClient[]>([]);
+  const [inactive,setInactive]=useState(false);
   const [plans,setPlans]=useState<WorkPlan[]>([]);
   const [pendingIntake,setPendingIntake]=useState<Intake[]>([]);
   const [pendingQuotes,setPendingQuotes]=useState<number|null>(null);
@@ -94,7 +96,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   type Area=typeof sections[number][0];
   const [area,setArea]=useState<Area>('opportunities');
   const navigation=sections.filter(([id])=>id!=='reviews'||pendingQuotes!==null);
-  function switchArea(id:Area){if(id==='reviews'&&area!=='reviews')setOwner('');setArea(id);onPanelChange?.(id==='logistics')}
+  function switchArea(id:Area){setInactive(false);if(id==='reviews'&&area!=='reviews')setOwner('');setArea(id);onPanelChange?.(id==='logistics')}
   const [originFilter,setOriginFilter]=useState(''),[priorityFilter,setPriorityFilter]=useState(''),[statusFilter,setStatusFilter]=useState('all');
   const [search,setSearch]=useState(''),[view,setView]=useState<'board'|'list'>('board');
   const [smartView,setSmartView]=useState<SmartView>('all'),[sort,setSort]=useState<CrmSort>('attention');
@@ -102,7 +104,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [kind,setKind]=useState<'all'|'lead'|'project'>('all'),[hideEmpty,setHideEmpty]=useState(true);
   const [closing,setClosing]=useState<{entry:CrmEntry;stage:'accepted'|'rejected'}|null>(null);
   const [selected,setSelected]=useState<CrmEntry|null>(null),[creating,setCreating]=useState(false),[busy,setBusy]=useState(false),[dragId,setDragId]=useState<string|null>(null);
-  const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await dataSource.load();setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);setCurrentUserId(result.currentUserId??'');return true}catch(e){setError((e as Error).message);return false}finally{setLoading(false)}},[dataSource]);
+  const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await dataSource.load();setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);setAbandoned(result.abandoned??[]);setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);setCurrentUserId(result.currentUserId??'');return true}catch(e){setError((e as Error).message);return false}finally{setLoading(false)}},[dataSource]);
   const waitingWeb=pendingIntake.filter(fromWebsite).length;
   const observed=pendingIntake.filter(r=>r.chat_observer_id===currentUserId).length;
   const pendingLabel=observed===pendingIntake.length?observed+' de Daniel':pendingIntake.length+' por revisar';
@@ -136,13 +138,13 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     let active=true;
     dataSource.load().then(r=>{
       if(!active)return;
-      setPendingQuotes(r.pendingQuotes??null);setEntries(r.entries);setPendingIntake(r.pendingIntake??[]);setPlans(r.plans??[]);setCanViewAll(r.canViewAll===true);setCanTrashLeads(r.canTrashLeads===true);setCurrentUserId(r.currentUserId??'');setError('');
+      setPendingQuotes(r.pendingQuotes??null);setEntries(r.entries);setAbandoned(r.abandoned??[]);setPendingIntake(r.pendingIntake??[]);setPlans(r.plans??[]);setCanViewAll(r.canViewAll===true);setCanTrashLeads(r.canTrashLeads===true);setCurrentUserId(r.currentUserId??'');setError('');
       if(openRequest&&openedRequest.current!==openRequest.token){
-        openedRequest.current=openRequest.token;
+        openedRequest.current=openRequest.token;setInactive(false);
         const target=findCrmTarget(r.entries,openRequest);
         if(openRequest.pending){setOwner(r.currentUserId??'');setSmartView('attention')}
         setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
-        setNotice(target||openRequest.pending||openRequest.area?'': 'Esta oportunidad no está disponible en tu cartera. Puede estar en papelera, marcada como prueba o fuera de tus permisos.');
+        setNotice(target||openRequest.pending||openRequest.area?'': 'Esta oportunidad no está disponible en tu cartera. Puede estar en Abandonados, marcada como prueba o fuera de tus permisos.');
       }
     }).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});
     return()=>{active=false};
@@ -156,20 +158,28 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const hasFilters=!!search||!!extraCount||smartView!=='all';
   const contacts=[...new Map(filterCrmEntries(entries,search,canViewAll?owner:'',false).map(e=>[e.client.id,e])).values()];
   const clients=[...new Map(entries.filter(e=>!canViewAll||!owner||e.client.owner_id===owner).map(e=>[e.client.id,e.client])).values()];
-  const owners=[...new Map(entries.map(e=>[e.client.owner_id,e.client.owner?.full_name||'Sin nombre'])).entries()];
+  const owners=[...new Map([...entries.map(e=>e.client),...abandoned].map(c=>[c.owner_id,c.owner?.full_name||'Sin nombre'])).entries()];
+  const archived=abandoned.filter(c=>!canViewAll||!owner||c.owner_id===owner);
+  const showArchived=area==='opportunities'&&canTrashLeads&&inactive;
   const active=filtered.filter(e=>!closedCrmEntry(e)),pending=baseFiltered.filter(e=>contactDue(e,today));
   const requestDelete=canTrashLeads&&dataSource.move?setDeleting:undefined;
   function canTrash(entry:CrmEntry){return !!requestDelete&&entry.kind==='lead'}
-  async function restoreLead(entry:CrmEntry){
-    if(!dataSource.move)return;
-    try{await dataSource.move(entry.client,'restore');await load();onChange?.();setNotice('Lead recuperado. Conserva su responsable, notas y tareas.');toast.success('Lead recuperado.')}catch(e){toast.error((e as Error).message)}
+  async function restoreLead(client:CrmClient){
+    if(!canTrashLeads||!dataSource.move||busy)return;
+    setBusy(true);
+    try{
+      await dataSource.move(client,'restore');
+      await load();onChange?.();
+      setNotice(client.details.name+' volvió a Activos con su etapa e historial.');
+      toast.success('Ficha reactivada.',{id:'crm-activity-'+client.id});
+    }catch(e){toast.error((e as Error).message)}finally{setBusy(false)}
   }
   async function trashLead(entry:CrmEntry){
-    if(!canTrash(entry)||!dataSource.move)throw Error('No tienes permiso para eliminar este lead.');
+    if(!canTrash(entry)||!dataSource.move)throw Error('No tienes permiso para marcar esta ficha como abandonada.');
     await dataSource.move(entry.client,'trash');
     setEntries(rows=>rows.filter(row=>row.client.id!==entry.client.id));setSelected(null);setDeleting(null);
-    setNotice(`${entry.client.details.name} se movió a la papelera. Puedes recuperarlo en Clientes → Papelera.`);
-    toast.success('Lead movido a la papelera.',{duration:10000,action:{label:'Deshacer',onClick:()=>void restoreLead(entry)}});
+    setNotice(entry.client.details.name+' pasó a Abandonados. Puedes reactivar la ficha en Oportunidades.');
+    toast.success('Ficha marcada como abandonada.',{id:'crm-activity-'+entry.client.id,duration:10000,action:{label:'Deshacer',onClick:()=>void restoreLead(entry.client)}});
     await load();onChange?.();
   }
   async function save(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields){
@@ -217,7 +227,11 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     {error&&<div className="crm-feedback crm-error" role="alert">{error}<Button variant="outline" disabled={loading} onClick={()=>void load()}>Actualizar</Button></div>}
     {notice&&<p className="crm-feedback" role="status">{notice}</p>}
     {loading&&area!=='opportunities'&&<div className="svx-progress" role="status" aria-label="Actualizando cartera"/>}
-    {area==='reviews'?pendingQuotes===null?<p className="crm-feedback">La bandeja no está disponible.</p>:<QuoteReviews key={currentUserId} entries={entries} count={pendingQuotes} owner={owner} source={dataSource} onOpen={setSelected} onPreview={onPreview} refresh={load}/>:area==='conversations'?<Conversations key={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} archive={!!dataSource.archive} onOpen={setSelected}/>:area==='intake'?<CrmIntake key={currentUserId} reviewer={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} pending={pendingIntake} source={dataSource} onOpen={setSelected} refresh={load} allClients={entries.map(e=>e.client)}/>:area==='logistics'?<CrmLogistics entries={entries.filter(e=>!owner||e.client.owner_id===owner)} plans={plans} source={dataSource} onSaved={load}/>:area==='tasks'?<CrmTasks source={dataSource} clients={clients} currentUserId={currentUserId} scopeOwnerId={canViewAll?owner:currentUserId}/>:area==='contacts'?<div className="crm-contacts"><div className="crm-controls"><label className="crm-search"><Search size={18}/><input aria-label="Buscar contactos del CRM" placeholder="Nombre, correo, comuna o etiqueta…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Responsable</th><th>Correo y teléfono</th><th>Origen</th><th>Etiquetas</th><th>Proyectos</th></tr></thead><tbody>{contacts.map(entry=><tr key={entry.client.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><small>{clientRef(entry.client.crm_number)} · {entry.client.details.commune||'Comuna pendiente'}</small><DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/></td><td><CrmOwnerBadge client={entry.client}/></td><td>{entry.client.details.email||'Sin correo'}<small>{entry.client.details.phone||'Sin teléfono'}</small></td><td>{contactSources[channelOf(entry)]}</td><td>{entry.contactProfile?.tags.join(', ')||'Sin etiquetas'}</td><td>{entries.filter(e=>e.client.id===entry.client.id&&e.kind==='project').length}</td></tr>)}</tbody></table></div>{!contacts.length&&<p className="crm-empty">{loading?'Cargando contactos…':clients.length?'No hay contactos que coincidan con la búsqueda.':'Crea tu primer lead para comenzar la cartera.'}</p>}</div>:<>
+    {area==='opportunities'&&canTrashLeads&&<div className="crm-status-switch" role="group" aria-label="Estado de la cartera">
+      <button aria-pressed={!inactive} onClick={()=>{setInactive(false);setNotice('')}}>Activos <span>{clients.length}</span></button>
+      <button aria-pressed={inactive} onClick={()=>{setInactive(true);setNotice('')}}><Archive size={15}/>Abandonados <span>{archived.length}</span></button>
+    </div>}
+    {showArchived?<AbandonedClients rows={archived} busy={loading||busy} onRestore={restoreLead}/>:area==='reviews'?pendingQuotes===null?<p className="crm-feedback">La bandeja no está disponible.</p>:<QuoteReviews key={currentUserId} entries={entries} count={pendingQuotes} owner={owner} source={dataSource} onOpen={setSelected} onPreview={onPreview} refresh={load}/>:area==='conversations'?<Conversations key={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} archive={!!dataSource.archive} onOpen={setSelected}/>:area==='intake'?<CrmIntake key={currentUserId} reviewer={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} pending={pendingIntake} source={dataSource} onOpen={setSelected} refresh={load} allClients={entries.map(e=>e.client)}/>:area==='logistics'?<CrmLogistics entries={entries.filter(e=>!owner||e.client.owner_id===owner)} plans={plans} source={dataSource} onSaved={load}/>:area==='tasks'?<CrmTasks source={dataSource} clients={clients} currentUserId={currentUserId} scopeOwnerId={canViewAll?owner:currentUserId}/>:area==='contacts'?<div className="crm-contacts"><div className="crm-controls"><label className="crm-search"><Search size={18}/><input aria-label="Buscar contactos del CRM" placeholder="Nombre, correo, comuna o etiqueta…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Responsable</th><th>Correo y teléfono</th><th>Origen</th><th>Etiquetas</th><th>Proyectos</th></tr></thead><tbody>{contacts.map(entry=><tr key={entry.client.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><small>{clientRef(entry.client.crm_number)} · {entry.client.details.commune||'Comuna pendiente'}</small><DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/></td><td><CrmOwnerBadge client={entry.client}/></td><td>{entry.client.details.email||'Sin correo'}<small>{entry.client.details.phone||'Sin teléfono'}</small></td><td>{contactSources[channelOf(entry)]}</td><td>{entry.contactProfile?.tags.join(', ')||'Sin etiquetas'}</td><td>{entries.filter(e=>e.client.id===entry.client.id&&e.kind==='project').length}</td></tr>)}</tbody></table></div>{!contacts.length&&<p className="crm-empty">{loading?'Cargando contactos…':clients.length?'No hay contactos que coincidan con la búsqueda.':'Crea tu primer lead para comenzar la cartera.'}</p>}</div>:<>
     <div className="deal-summary" aria-label="Resumen de la vista filtrada">
      <div><TrendingUp/><span>Abiertas</span><strong>{loading?'—':active.length}</strong></div>
      <div title="Última cotización de cada proyecto abierto"><Wallet/><span>Valor en gestión</span><strong>{loading?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></div>
@@ -245,7 +259,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       :<div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Cliente / proyecto</th><th>Etapa</th><th>Valor</th><th>Responsable</th><th>Seguimiento</th></tr></thead><tbody>{filtered.map(entry=><tr key={entry.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><DealAge entry={entry} today={today}/><small>{entry.folio||'Sin cotización'}{entry.revisions>1?` · ${entry.revisions} revisiones`:''}</small><DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/></td><td><span className="crm-stage-badge" data-stage={entry.stage}>{crmStages[entry.stage]}</span></td><td>{entry.amount===null?'Por cotizar':money(entry.amount)}</td><td><CrmOwnerBadge client={entry.client}/></td><td data-due={contactDue(entry,today)}><NextStep entry={entry} today={today}/></td></tr>)}</tbody></table></div>}
     {!loading&&!filtered.length&&<div className="crm-empty"><Users size={30}/><h3>{entries.length?'No hay coincidencias':'Tu próxima oportunidad empieza aquí'}</h3><p>{entries.length?'Cambia la búsqueda o los filtros para ver más oportunidades.':'Crea un lead. Los clientes y las cotizaciones guardadas aparecerán automáticamente.'}</p>{entries.length?<Button variant="outline" onClick={()=>resetFilters()}>Limpiar filtros</Button>:<Button onClick={()=>setCreating(true)}>Crear primer lead</Button>}</div>}
     </>}
-    <p className="crm-footnote">Las etapas registran el avance comercial. Un cambio de etapa no envía mensajes ni confirma pagos. Se excluyen cotizaciones de prueba y registros en papelera.</p>
+    <p className="crm-footnote">Las etapas registran el avance comercial. Un cambio de etapa no envía mensajes ni confirma pagos. Solo se consideran fichas activas y cotizaciones reales.</p>
     {selected&&<CrmDetail onProgress={async()=>{setSelected(null);await load();onChange?.();setNotice('Seguimiento actualizado.')}} onLogistics={()=>{setSelected(null);setArea('logistics');onPanelChange?.(true)}} onDelete={canTrash(selected)?()=>setDeleting(selected):undefined} currentUserId={currentUserId} key={selected.id} entry={selected} related={entries.filter(e=>e.client.id===selected.client.id)} source={dataSource} onAssigned={async()=>{setEntries(rows=>rows.filter(e=>e.client.id!==selected.client.id));setSelected(null);await load();onChange?.();setNotice('Responsable actualizado. El cliente conserva sus proyectos, notas y tareas.')}} onProfile={profile=>{setEntries(rows=>rows.map(e=>e.client.id===profile.client_id?{...e,contactProfile:profile}:e));setSelected(e=>e?{...e,contactProfile:profile}:e)}} onClose={()=>setSelected(null)} onSave={saveDetail} onQuote={onQuote} onPreview={onPreview} quoteDisabled={quoteDisabled}/>}
     {deleting&&<DeleteLead entry={deleting} currentUserId={currentUserId} onClose={()=>setDeleting(null)} onConfirm={trashLead}/>}
     {closing&&<CloseOpportunity currentUserId={currentUserId} entry={closing.entry} stage={closing.stage} onClose={()=>setClosing(null)} onSave={save}/>}
@@ -253,10 +267,29 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   </section>;
 }
 
+function AbandonedClients({rows,busy,onRestore}:{rows:CrmClient[];busy:boolean;onRestore:(client:CrmClient)=>Promise<void>}){
+ const [term,setTerm]=useState('');
+ const clean=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s/g,'');
+ const matches=rows.filter(c=>clean([c.details.name,c.details.phone,c.details.email,clientRef(c.crm_number),c.owner?.full_name].join(' ')).includes(clean(term)))
+  .sort((a,b)=>(b.deleted_at??'').localeCompare(a.deleted_at??''));
+ return <section className="crm-abandoned" aria-label="Fichas abandonadas">
+  <header><div><h3>Abandonados</h3><p>Estas fichas conservan su historial y quedan fuera de los indicadores y recordatorios activos.</p></div>
+   <label className="crm-search"><Search size={17}/><input type="search" aria-label="Buscar en abandonados" placeholder="Nombre, teléfono o código" value={term} onChange={e=>setTerm(e.target.value)}/></label>
+  </header>
+  {!matches.length&&<p className="crm-empty">{busy?'Actualizando…':term?'No hay coincidencias.':'No hay fichas abandonadas en esta cartera.'}</p>}
+  {matches.map(c=><article key={c.id}>
+   <div><strong>{c.details.name}</strong><small>{[clientRef(c.crm_number),c.details.commune,c.details.phone].filter(Boolean).join(' · ')}</small></div>
+   <CrmOwnerBadge client={c}/>
+   <span>{c.deleted_at&&'Desde el '+new Date(c.deleted_at).toLocaleDateString('es-CL',{timeZone:'America/Santiago'})}</span>
+   <Button variant="outline" disabled={busy} aria-label={'Reactivar a '+c.details.name} onClick={()=>void onRestore(c)}><RotateCcw size={15}/>Reactivar</Button>
+  </article>)}
+ </section>;
+}
+
 function DeleteLead({entry,currentUserId,onClose,onConfirm}:{entry:CrmEntry;currentUserId:string;onClose:()=>void;onConfirm:(entry:CrmEntry)=>Promise<void>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(){setBusy(true);setError('');try{await onConfirm(entry)}catch(e){setError((e as Error).message);setBusy(false)}}
- return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose()}}><DialogContent className="crm-dialog" onOpenAutoFocus={event=>{event.preventDefault();const cancel=document.getElementById('crm-delete-cancel');cancel?.focus()}}><DialogHeader><DialogTitle>¿Eliminar este lead?</DialogTitle><DialogDescription><strong>{entry.client.details.name}</strong> ({clientRef(entry.client.crm_number)}) dejará de aparecer en el pipeline y en los clientes activos. Podrás recuperarlo desde Clientes → Papelera. Sus notas, tareas y documentos se conservarán.</DialogDescription></DialogHeader><CrmOwnershipNotice client={entry.client} currentUserId={currentUserId}/>{error&&<p role="alert" className="crm-error">{error}</p>}<div className="crm-actions"><Button id="crm-delete-cancel" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button><Button variant="destructive" className="crm-confirm-delete" disabled={busy} onClick={()=>void submit()}><Trash2 size={16}/>{busy?'Eliminando…':'Eliminar lead'}</Button></div></DialogContent></Dialog>;
+ return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose()}}><DialogContent className="crm-dialog" onOpenAutoFocus={event=>{event.preventDefault();const cancel=document.getElementById('crm-delete-cancel');cancel?.focus()}}><DialogHeader><DialogTitle>¿Marcar como abandonado?</DialogTitle><DialogDescription><strong>{entry.client.details.name}</strong> ({clientRef(entry.client.crm_number)}) saldrá de la cartera activa y dejará de generar recordatorios. Se conservarán su etapa, notas, conversaciones y documentos. Puedes reactivar la ficha desde Abandonados.</DialogDescription></DialogHeader><CrmOwnershipNotice client={entry.client} currentUserId={currentUserId}/>{error&&<p role="alert" className="crm-error">{error}</p>}<div className="crm-actions"><Button id="crm-delete-cancel" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button><Button variant="destructive" className="crm-confirm-delete" disabled={busy} onClick={()=>void submit()}><Archive size={16}/>{busy?'Guardando…':'Marcar como abandonado'}</Button></div></DialogContent></Dialog>;
 }
 
 function CloseOpportunity({entry,stage,onClose,onSave,currentUserId}:{currentUserId:string;entry:CrmEntry;stage:'accepted'|'rejected';onClose:()=>void;onSave:(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields)=>Promise<void>}){

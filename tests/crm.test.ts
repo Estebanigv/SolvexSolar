@@ -1,4 +1,5 @@
 import {crmOwnershipNotice} from '../lib/crm-ownership';
+import {commercialClients} from '../lib/crm';
 import assert from 'node:assert/strict';
 import {buildCrmEntries,quoteCrmTarget,findCrmTarget,contactDue,filterCrmEntries,leadFollowupSchema,crmNoteSchema,type CrmClient,type CrmQuote} from '../lib/crm';
 import {newQuote,calculate,initialProducts,initialSettings} from '../lib/quote';
@@ -9,6 +10,9 @@ const calculation=calculate(newQuote(),initialProducts,initialSettings);
 const base:CrmQuote={id:'old',project_id:'project-a',client_id:'a',owner_id:'sales-a',created_at:'2026-10-20T12:00:00Z',sent_on:'2026-10-20',payload:{folio:'SVX-OLD',calculation:{...calculation,total:100}}};
 const quotes=[base,{...base,id:'new',created_at:'2026-10-26T12:00:00Z',sent_on:null,payload:{folio:'SVX-NEW',calculation:{...calculation,total:200}}},{...base,id:'second',project_id:'project-b',payload:{folio:'SVX-SECOND',calculation:{...calculation,total:300}}},{...base,id:'test',project_id:'test',client_id:'b',is_test:true},{...base,id:'trash',project_id:'trash',client_id:'c',deleted_at:'2026-10-26'},{...base,id:'archived',project_id:'archived',client_id:'archived'}];
 const entries=buildCrmEntries(clients,quotes,[]);
+assert.deepEqual(commercialClients(clients,quotes,[],[]).map(c=>c.id),['a']);
+assert.deepEqual(commercialClients(clients,quotes,[{client_id:'c'}],[{client_id:'b'}]).map(c=>c.id),['a','b','c']);
+assert.deepEqual(commercialClients(clients,[],[],[]).map(c=>c.id),['a','b','c']);
 assert.equal(entries.length,4,'Two real projects and two unquoted leads');
 assert.equal(entries.find(e=>e.id==='project-a')?.revisions,2);
 assert.equal(entries.find(e=>e.id==='project-a')?.amount,200,'Latest revision, never summed');

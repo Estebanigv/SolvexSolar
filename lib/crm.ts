@@ -41,6 +41,17 @@ export function findCrmTarget(entries:CrmEntry[],target:CrmTarget){
   return entries.find(entry=>target.projectId?entry.kind==='project'&&entry.id===target.projectId:!!target.clientId&&entry.client.id===target.clientId)??null;
 }
 
+// A test or discarded quote must not create a second, fictitious "Nuevo lead".
+// Independently captured leads still exist even if someone ran a simulation.
+export function commercialClients(clients:CrmClient[],quotes:Pick<CrmQuote,'client_id'|'deleted_at'|'is_test'>[],
+  leads:Pick<CrmLead,'client_id'>[],intake:{client_id:string|null}[]){
+  const quoted=new Set(quotes.map(q=>q.client_id));
+  const active=new Set(quotes.filter(q=>!q.is_test&&!q.deleted_at).map(q=>q.client_id));
+  for(const l of leads)active.add(l.client_id);
+  for(const i of intake)if(i.client_id)active.add(i.client_id);
+  return clients.filter(c=>!c.deleted_at&&(!quoted.has(c.id)||active.has(c.id)));
+}
+
 // Projects, not quote revisions, are sales opportunities. Unquoted clients remain leads.
 export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmLead[]):CrmEntry[]{
   const customers=new Map(clients.filter(c=>!c.deleted_at).map(c=>[c.id,c]));

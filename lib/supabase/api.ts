@@ -44,6 +44,6 @@ export async function quotesPost(request:Request){return protectedApi(async()=>{
   const snapshot={id,projectId,parentQuoteId:body.sourceQuoteId??null,folio,date,input:persistentQuote(body.input),settings,calculation:calculate(body.input,products,settings,installationSchema.parse(config.data!.installation))};
   snapshot.input.projection=resolvedProjection(snapshot);
   const {data,error}=await db.rpc('save_quote',{snapshot,expected_revision:body.revision,customer_id:body.clientId??null});
-  if(error?.code==='55000')throw new AccessError('Este cliente está en la papelera. Restáuralo antes de cotizar.',409);
+  if(error?.code==='55000')throw new AccessError('Este cliente está abandonado. Reactívalo en Clientes antes de cotizar.',409);
   if(error)databaseError(error);return reply(data,201);
 })}
