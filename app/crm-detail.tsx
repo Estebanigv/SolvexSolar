@@ -40,8 +40,8 @@ export function CrmDetail({entry,related,source,onClose,onSave,onQuote,onPreview
    <details className="deal-management"><summary>Responsable y ficha comercial</summary>
    <CrmReassign entry={entry} source={source} disabled={busy||noteBusy} onAssigned={onAssigned} onBusy={setAssigning}/>
    <CrmContactProfile initialSource={channelOf(entry)} clientId={entry.client.id} profile={entry.contactProfile??null} source={source} onSaved={onProfile}/>
-   {onDelete&&<Button variant="outline" className="crm-delete-lead" disabled={busy||noteBusy||assigning} onClick={onDelete}><Trash2 size={16}/>Eliminar lead</Button>}
    </details>
+   {onDelete&&<Button variant="outline" className="crm-delete-lead" disabled={busy||noteBusy||assigning} onClick={onDelete}><Trash2 size={16}/>Eliminar lead</Button>}
   </aside><div className="crm-profile-content">
    <nav className="crm-detail-tabs" aria-label="Ficha del cliente">{([['overview','Seguimiento'],['messages','Mensajes'],['tasks','Tareas'],['notes','Notas'],['activity','Actividad']] as const).map(([id,label])=><button key={id} aria-current={panel===id?'page':undefined} onClick={()=>setPanel(id)}>{label}{id==='notes'&&<span>{total}</span>}</button>)}</nav>
    {error&&<p className="crm-error" role="alert">{error}</p>}

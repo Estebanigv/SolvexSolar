@@ -43,7 +43,7 @@ export function createPreviewSource():CrmSource{
       reply:async(clientId,email,replyOn)=>{rows=rows.map(r=>r.client.id===clientId&&r.lastEmail?.quoteId===email.quoteId?{...r,lastEmail:{...email,replyOn}}:r)},
       routeTime:async()=>{throw Error('En la demostración puedes abrir la ruta en Maps e ingresar sus minutos.')},
       savePlan:async input=>{const item={...input,updated_at:new Date().toISOString()};plans=[...plans.filter(p=>p.opportunity_id!==input.opportunity_id),item]},
-      move:async(id,action)=>{if(action==='trash')trashed.add(id);else trashed.delete(id);return {id}},
+      move:async({id},action)=>{if(action==='trash')trashed.add(id);else trashed.delete(id);return {id}},
       team:async()=>({members:[{id:'sales-a',full_name:'Ejecutivo de ejemplo'},{id:'sales-b',full_name:'Asesora de ejemplo'}]}),
       reassign:async values=>{const owner={full_name:values.new_owner_id==='sales-a'?'Ejecutivo de ejemplo':'Asesora de ejemplo'};rows=rows.map(r=>r.client.id===values.client_id?{...r,client:{...r.client,owner_id:values.new_owner_id,owner}}:r);tasks=tasks.map(t=>t.client_id===values.client_id&&t.client?{...t,client:{...t.client,owner_id:values.new_owner_id,owner}}:t);return {client_id:values.client_id,owner_id:values.new_owner_id}},
       tasks:async(clientId,status,offset)=>{const filtered=tasks.filter(t=>!trashed.has(t.client_id)&&(!clientId||t.client_id===clientId)&&(status==='all'||t.status===status));return {tasks:filtered.slice(offset,offset+100),total:filtered.length}},

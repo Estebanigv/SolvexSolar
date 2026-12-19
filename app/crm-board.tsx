@@ -1,6 +1,6 @@
 'use client';
 import {useRef,useState,useEffect,useMemo} from 'react';
-import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,TriangleAlert} from 'lucide-react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Trash2,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
 import {contactIndicator} from '@/lib/crm-views';
 import {attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -37,12 +37,21 @@ export function DealAge({entry,today}:{entry:CrmEntry;today:string}){
  const age=daysBetween(chileDate(date),today);
  return <time className="deal-age" title={quoteTimestamp(date)} dateTime={date}><Clock3 size={13}/><span>{entry.kind==='lead'?'Ingreso':'Cotización'} {age<=0?'hoy':age===1?'ayer':'hace '+age+' días'}</span></time>
 }
+export function DeleteLeadButton({entry,onDelete,busy,compact=false}:{
+ entry:CrmEntry;onDelete?:(entry:CrmEntry)=>void;busy:boolean;compact?:boolean;
+}){
+ if(!onDelete||entry.kind!=='lead')return null;
+ return <button type="button" className={'crm-delete-lead'+(compact?' crm-card-delete':'')}
+   disabled={busy} title="Eliminar lead" aria-label={'Eliminar lead de '+entry.client.details.name}
+   onClick={()=>onDelete(entry)}><Trash2 size={16} aria-hidden="true"/>{!compact&&'Eliminar lead'}</button>;
+}
 type Props={
+ onDelete?:(entry:CrmEntry)=>void;
  entries:CrmEntry[];today:string;stages:[string,string][];busy:boolean;
  select:(e:CrmEntry)=>void;start:(e:CrmEntry|null)=>void;drop:(stage:CrmStage,id:string)=>void;
  quote?:(e:CrmEntry)=>void;disabled:boolean;
 };
-export function DealBoard({entries,today,stages,busy,select,start,drop,quote,disabled}:Props){
+export function DealBoard({entries,today,stages,busy,select,start,drop,quote,disabled,onDelete}:Props){
  const board=useRef<HTMLDivElement>(null);
  const [edges,setEdges]=useState({prev:false,next:false});
  const [chosen,setChosen]=useState('');
@@ -139,6 +148,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
         {entry.expectedClose&&<span className="deal-place">Cierre previsto el {shortDate(entry.expectedClose)}</span>}
         <NextStep entry={entry} today={today}/>
        </button>
+       <DeleteLeadButton entry={entry} onDelete={onDelete} busy={busy} compact/>
        <footer><CrmOwnerBadge client={entry.client}/><ContactLinks entry={entry} compact/>
         {entry.kind==='lead'&&quote&&entry.stage!=='rejected'&&<button disabled={busy||disabled} title={disabled?'Guarda tu borrador antes de cotizar':'Cotizar'} aria-label={'Cotizar para '+contact.name} onClick={()=>quote(entry)}><Plus size={15}/>Cotizar</button>}
        </footer>

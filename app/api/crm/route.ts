@@ -1,4 +1,5 @@
 import {attachIntake,type Intake} from '@/lib/crm-intake';
+import {z} from 'zod';
 import {protectedApi} from '@/lib/supabase/api';
 import {checkOrigin,privateHeaders,AccessError,databaseError} from '@/lib/supabase/server';
 import {buildCrmEntries,leadFollowupSchema,type CrmClient,type CrmQuote,type CrmLead} from '@/lib/crm';
@@ -51,6 +52,21 @@ export async function GET(){return protectedApi(async()=>{
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
   return Response.json({plans,pendingQuotes,canViewAll,canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),entries:attachIntake(buildCrmEntries(clients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}))},{headers:privateHeaders});
+})}
+
+export async function PATCH(request:Request){return protectedApi(async()=>{
+  checkOrigin(request);
+  const {db,profile}=await requireCrmMember();
+  if(profile.role!=='admin')throw new AccessError('Solo los administradores pueden eliminar leads.',403);
+  const input=z.object({
+    client:z.string().uuid(),expected_owner:z.string().uuid(),expected_updated_at:z.string().datetime({offset:true}),
+  }).strict().parse(await request.json());
+  const {data,error}=await db.rpc('crm_trash_lead',input);
+  if(error?.code==='40001')throw new AccessError('El lead cambió o ya no está en tu cartera. Actualiza el CRM antes de continuar.',409);
+  if(error?.code==='55000')throw new AccessError('Este cliente ya tiene una cotización activa. Actualiza el CRM para ver su proyecto.',409);
+  if(error)databaseError(error);
+  if(!data)throw new AccessError('No se pudo confirmar el traslado a la papelera. Actualiza el CRM.',503);
+  return Response.json({deleted_at:data},{headers:privateHeaders});
 })}
 
 export async function PUT(request:Request){return protectedApi(async()=>{

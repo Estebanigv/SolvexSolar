@@ -37,6 +37,11 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
     assert.deepEqual(JSON.parse(init.body),{decision_note:'Revisión de prueba'});
     return Response.json(globalThis.__crmRoute.stale?null:{reviewed_at:'2026-12-11',decision_note:'Revisión de prueba'});
   }
+  if(url.pathname.endsWith('/rpc/crm_trash_lead')){
+    assert.deepEqual(JSON.parse(init.body),{client:id,expected_owner:userId,expected_updated_at:'2026-10-26T12:00:00Z'});
+    const code=globalThis.__crmRoute.trashError;
+    return code?Response.json({code},{status:400}):Response.json('2026-10-26T13:00:00Z');
+  }
   if(url.pathname.endsWith('/rpc/crm_team'))return Response.json([{id:userId,full_name:'Team member'}]);
   if(url.pathname.endsWith('/rpc/crm_reassign_client')){
     if(globalThis.__crmRoute.assignmentError)return Response.json({code:globalThis.__crmRoute.assignmentError},{status:400});
@@ -257,7 +262,24 @@ try{
   deniedStart=requests.length;
   assert.equal((await assignment.POST(request('POST',{...transfer,new_owner_id:'invalid'}))).status,400);
   assert.equal(requests.length,deniedStart);
+  const lead={client:id,expected_owner:userId,expected_updated_at:'2026-10-26T12:00:00Z'};
+  const trash=(body=lead)=>route.PATCH(request('PATCH',body));
+  assert.equal((await trash()).status,403);
+  assert.equal(requests.some(r=>r.url.pathname.endsWith('/rpc/crm_trash_lead')),false);
+  globalThis.__crmRoute.role='admin';
+  assert.equal((await trash({...lead,canViewAll:true})).status,400);
+  assert.equal((await trash()).status,200);
+  globalThis.__crmRoute.supervisor=true;
+  assert.equal((await trash()).status,200);
+  for(const [code,status] of [['40001',409],['55000',409],['42501',403]]){
+    globalThis.__crmRoute.trashError=code;
+    assert.equal((await trash()).status,status);
+  }
+  delete globalThis.__crmRoute.trashError;
+  delete globalThis.__crmRoute.role;
+  globalThis.__crmRoute.supervisor=false;
   const count=requests.length;
+  assert.equal((await route.PATCH(request('PATCH',lead,'https://evil.test'))).status,403);
   assert.equal((await assignment.POST(request('POST',transfer,'https://evil.test'))).status,403);
   assert.equal((await route.PUT(request('PUT',edit,'https://evil.test'))).status,403);
   assert.equal((await notes.POST(request('POST',{client_id:id,body:'note'},'https://evil.test'))).status,403);
@@ -265,6 +287,7 @@ try{
   for(const [handler,method,body] of [[tasks.POST,'POST',task],[tasks.PATCH,'PATCH',taskEdit],[contact.PUT,'PUT',profile]])assert.equal((await handler(request(method,body,'https://evil.test'))).status,403);
   assert.equal((await crmFollowup.PUT(request('PUT',{...edit,status:'visit'},'https://evil.test'),context)).status,403);
   globalThis.__crmRoute.denied=true;
+  assert.equal((await trash()).status,401);
   assert.equal((await assignment.GET()).status,401);
   assert.equal((await assignment.POST(request('POST',transfer))).status,401);
   assert.equal((await crmFollowup.PUT(request('PUT',{...edit,status:'visit'}),context)).status,401);
