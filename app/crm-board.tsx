@@ -77,13 +77,14 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
   el.scrollTo({left,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  }
  function shift(dir:number){
-  const el=board.current;if(!el)return;
-  const width=el.children[0]?.getBoundingClientRect().width??260;
-  el.scrollBy({left:dir*(width+14),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  jump(range.first+dir);
  }
+ const stageSummary=range.first>=0&&range.last>range.first&&range.last-range.first+1<stages.length
+  ?`Etapas ${range.first+1}–${range.last+1} de ${stages.length}`
+  :stages.length===1?'1 etapa':`${stages.length} etapas`;
  return <>
   <div className="deal-rail">
-   <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} en {stages.length} {stages.length===1?'etapa':'etapas'}</span>
+   <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} · {stageSummary}</span>
    {columns.length>1&&<div className="stage-map" role="group" aria-label="Navegar por volumen de oportunidades">
     {columns.map(({key,label,rows,alerts},i)=>{
      const hint=label+' · '+rows.length+(rows.length===1?' oportunidad':' oportunidades')+' · '+alerts.length+' en alerta';
@@ -103,6 +104,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
     <button disabled={index>=stages.length-1} aria-label="Etapa siguiente" onClick={()=>setChosen(stages[index+1][0])}><ChevronRight size={18}/></button>
    </div>
   </div>
+  <div className="deal-track">
   <div ref={board} className="crm-board" aria-label="Etapas comerciales" tabIndex={0}>
    {columns.map(({key,label,rows,alerts,total})=>{
     const stage=key as CrmStage;
@@ -144,6 +146,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
      })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</div>
     </section>
    })}
+  </div>
   </div>
  </>
 }
