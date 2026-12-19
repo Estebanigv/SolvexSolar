@@ -1,9 +1,9 @@
 import {crmOwnershipNotice} from '../lib/crm-ownership';
-import {stageKeys,withClientActivity,commercialClients,splitProjectArchives} from '../lib/crm';
+import {crmStages,stageKeys,withClientActivity,commercialClients,splitProjectArchives} from '../lib/crm';
 import assert from 'node:assert/strict';
 import {buildCrmEntries,quoteCrmTarget,findCrmTarget,contactDue,filterCrmEntries,leadFollowupSchema,crmNoteSchema,type CrmClient,type CrmQuote} from '../lib/crm';
 import {newQuote,calculate,initialProducts,initialSettings} from '../lib/quote';
-import {followupSchema} from '../lib/followup';
+import {projectStage,commercialState,followupSchema} from '../lib/followup';
 const customer=newQuote().customer;
 const clients:CrmClient[]=['a','b','c','archived'].map(id=>({id,details:{...customer,name:id==='a'?'María Pérez':id,commune:'Ñuñoa'},owner_id:id==='a'?'sales-a':'sales-b',updated_at:'2026-10-26T12:00:00Z',deleted_at:id==='archived'?'2026-10-26':null}));
 const calculation=calculate(newQuote(),initialProducts,initialSettings);
@@ -36,7 +36,24 @@ assert.equal(contactDue({...due,stage:'accepted'},'2026-10-26'),false);
 assert.equal(contactDue({...due,nextContact:'2026-10-27'},'2026-10-26'),false);
 const id='00000000-0000-4000-8000-000000000001';
 assert.equal(leadFollowupSchema.safeParse({client_id:id,status:'qualified',next_contact:'2026-02-30',expected:null}).success,false);
-assert.equal(stageKeys.length,17);
+assert.equal(stageKeys.length,16);
+assert.deepEqual(Object.values(crmStages).slice(7,10),['Precotización enviada','Agenda visita técnica','Crédito verde']);
+assert.deepEqual(Object.values(crmStages).slice(-2),['Cliente Ganado','Cliente Perdido']);
+const retired={client_id:id,status:'draft',next_contact:null,expected:null};
+assert.equal(leadFollowupSchema.safeParse(retired).success,false);
+assert.equal(followupSchema.safeParse(retired).success,false);
+const unsent={...base,sent_on:null};
+const firstProject=new Map([['project-a','visit' as const]]);
+const unsentProject=buildCrmEntries([clients[0]],[unsent],[],firstProject)[0];
+assert.equal(unsentProject.stage,'visit');
+assert.equal(unsentProject.lastSentOn,null);
+assert.equal(unsentProject.expected,null);
+assert.equal(buildCrmEntries([clients[0]],[unsent],[])[0].stage,'sizing');
+assert.equal(buildCrmEntries([clients[0]],[base],[],firstProject)[0].stage,'sent');
+assert.equal(projectStage('draft',false),'prequote');
+assert.equal(projectStage(undefined,false,'accepted'),'sizing');
+assert.equal(projectStage(undefined,false,'rejected'),'sizing');
+assert.equal(projectStage('prequote',false),'prequote');
 for(const status of stageKeys){
   const input={client_id:id,status,next_contact:null,expected:null};
   assert.equal(leadFollowupSchema.parse(input).status,status);
@@ -68,12 +85,14 @@ assert.equal('expected_close' in followupSchema.parse({status:'sent',next_contac
 console.log('CRM: revisions, separate projects, trash/test exclusions, leads, search, owners, dates and validation passed.');
 
 // Navigating from any revision opens its project, never a different project for the same client.
-const stored={id:'old',projectId:'project-a',input:newQuote()};
+const stored={folio:'SVX-OLD',date:base.created_at,calculation,settings:initialSettings,id:'old',projectId:'project-a',input:newQuote()};
 assert.deepEqual(quoteCrmTarget(stored),{projectId:'project-a'});
 assert.equal(findCrmTarget(entries,quoteCrmTarget(stored)!)?.quoteId,'new');
 assert.equal(findCrmTarget(entries,{projectId:'missing'}),null);
 assert.equal(findCrmTarget(entries,{projectId:'b'}),null,'A lead cannot impersonate a project');
 assert.equal(quoteCrmTarget({...stored,id:'draft'}),null);
+assert.equal(commercialState({...stored,initialCrmStage:'visit',sentOn:null}),'visit');
+assert.equal(commercialState({...stored,initialCrmStage:'visit',sentOn:'2026-12-19'}),'sent');
 assert.equal(quoteCrmTarget({...stored,isTest:true}),null);
 assert.equal(quoteCrmTarget({...stored,input:{...stored.input,isTest:true}}),null);
 assert.deepEqual(quoteCrmTarget({...stored,isTest:false,input:{...stored.input,isTest:true}}),{projectId:'project-a'},'Current persisted test flag takes precedence');

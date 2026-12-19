@@ -1,4 +1,4 @@
-import type {Followup} from './followup';
+import type {CrmStage,Followup} from './followup';
 import {z} from 'zod';
 import {memberColors} from './member-color';
 import type {SavedQuote} from './quote';
@@ -6,6 +6,7 @@ import type {SavedQuote} from './quote';
 export type HistoryQuote=SavedQuote&{
   projectArchived?:boolean;
   followup?:Followup|null;
+  initialCrmStage?:CrmStage;
   owner?:{id:string;name:string;identification_color?:string|null};
   responsibleColor?:string|null;
   sentOn?:string|null;

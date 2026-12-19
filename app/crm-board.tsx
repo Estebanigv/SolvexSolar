@@ -51,7 +51,7 @@ export function PipelineLegend({groups,signal,onSignal,loading}:{
    )}</ul>
    <strong>Semáforo de gestión</strong>
    <p>Cuenta días calendario en horario de Chile desde el ingreso o la última gestión. Incluye seguimientos, cotizaciones, envíos y respuestas de correo registradas. Las notas, las tareas completadas y los mensajes enviados al cliente cuentan para todos sus proyectos.</p>
-   <p>El próximo contacto y las alertas de envío se muestran por separado. Las oportunidades ganadas o perdidas quedan en gris.</p>
+   <p>La etapa comercial no confirma un envío. Revisa el registro de envíos en la ficha. Las oportunidades ganadas o perdidas quedan en gris.</p>
   </div>
   </details>
  </div>

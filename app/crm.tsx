@@ -107,7 +107,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [smartView,setSmartView]=useState<SmartView>('all'),[sort,setSort]=useState<CrmSort>('attention');
   const [signal,setSignal]=useState<SignalFilter>('all');
   const [filtersOpen,setFiltersOpen]=useState(false);
-  const [kind,setKind]=useState<'all'|'lead'|'project'>('all'),[hideEmpty,setHideEmpty]=useState(true);
+  const [kind,setKind]=useState<'all'|'lead'|'project'>('all'),[hideEmpty,setHideEmpty]=useState(false);
   const [closing,setClosing]=useState<{entry:CrmEntry;stage:'accepted'|'rejected'}|null>(null);
   const [selected,setSelected]=useState<CrmEntry|null>(null),[creating,setCreating]=useState(false),[busy,setBusy]=useState(false),[dragId,setDragId]=useState<string|null>(null);
   const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await dataSource.load();setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);setAbandoned(result.abandoned??[]);setArchivedProjects(result.archivedProjects??[]);setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);setCurrentUserId(result.currentUserId??'');return true}catch(e){setError((e as Error).message);return false}finally{setLoading(false)}},[dataSource]);
@@ -170,9 +170,10 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const byColor=signalGroups[signal];
   const viewGroups=useMemo(()=>smartView==='all'?signalGroups:groupBySignal(baseFiltered.filter(e=>matchesSmartView(e,smartView,today)),today),[baseFiltered,smartView,today,signalGroups]);
   const filtered=useMemo(()=>sortCrmEntries(viewGroups[signal],sort,today),[viewGroups,signal,sort,today]);
-  const visibleStages=Object.entries(crmStages).filter(([stage])=>(!hideEmpty||filtered.some(e=>e.stage===stage)));
-  function resetFilters(preserveOwner=false){setSearch('');if(!preserveOwner)setOwner('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(true);setSort('attention')}
-  const extraCount=[originFilter,priorityFilter,statusFilter!=='all',kind!=='all',!hideEmpty,sort!=='attention'].filter(Boolean).length;
+  const visibleStages=Object.entries(crmStages).filter(([stage])=>
+    (!hideEmpty&&signal==='all'&&smartView==='all'&&!search.trim())||filtered.some(e=>e.stage===stage));
+  function resetFilters(preserveOwner=false){setSearch('');if(!preserveOwner)setOwner('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(false);setSort('attention')}
+  const extraCount=[originFilter,priorityFilter,statusFilter!=='all',kind!=='all',hideEmpty,sort!=='attention'].filter(Boolean).length;
   const hasFilters=!!search||!!extraCount||smartView!=='all'||signal!=='all';
   const contacts=[...new Map(filterCrmEntries(entries,search,canViewAll?owner:'',false).map(e=>[e.client.id,e])).values()];
   const clients=[...new Map(entries.filter(e=>!canViewAll||!owner||e.client.owner_id===owner).map(e=>[e.client.id,e.client])).values()];

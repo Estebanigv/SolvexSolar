@@ -37,6 +37,15 @@ try{
  docker(psql,sql('supabase/migrations/'+pipeline)+'\n'+sql('supabase/tests/crm-pipeline.sql'));
  const intake=migrations.find(f=>f.endsWith('_crm_solar_intake.sql'));
  docker(psql,sql('supabase/migrations/'+intake)+'\n'+sql('supabase/tests/crm-intake.sql'));
+ const retirement=migrations.find(f=>f.endsWith('_crm_daniel_pipeline.sql'));
+ const unified=migrations.find(f=>f.endsWith('_crm_unified_pipeline_stages.sql'));
+ const archives=migrations.find(f=>f.endsWith('_crm_project_archives.sql'));
+ // Only the archive table and the status checks are needed for this isolated fixture.
+ const before=sql('supabase/migrations/'+archives).split('-- Existing review records')[0]+
+   sql('supabase/migrations/'+unified).split('-- Client-wide interactions')[0];
+ const [seed,verify]=sql('supabase/tests/crm-retire-draft.sql').split('-- APPLY MIGRATION');
+ docker(psql,[before,seed,sql('supabase/migrations/'+retirement),verify].join('\n'));
+ console.log('CRM stage retirement, inactive records, follow-up dates and first project inheritance passed.');
  // Hold the counter lock briefly to exercise two overlapping transactions from different users.
  docker(psql,`insert into public.workspace_config(id,products,settings) values(true,'[{"id":"fixture","name":"Fixture"}]','{}') on conflict(id) do nothing;`);
  const reserve=async(user)=>{

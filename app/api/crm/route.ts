@@ -2,7 +2,7 @@ import {attachIntake,type Intake} from '@/lib/crm-intake';
 import {z} from 'zod';
 import {protectedApi} from '@/lib/supabase/api';
 import {checkOrigin,privateHeaders,AccessError,databaseError} from '@/lib/supabase/server';
-import {withClientActivity,type ClientActivity,buildCrmEntries,commercialClients,splitProjectArchives,leadFollowupSchema,type CrmClient,type CrmQuote,type CrmLead,type ProjectArchive} from '@/lib/crm';
+import {withClientActivity,type ClientActivity,buildCrmEntries,commercialClients,splitProjectArchives,leadFollowupSchema,type CrmClient,type CrmStage,type CrmQuote,type CrmLead,type ProjectArchive} from '@/lib/crm';
 import type {Followup} from '@/lib/followup';
 import type {WorkPlan} from '@/lib/crm-pipeline';
 import type {ContactProfile} from '@/lib/crm-work';
@@ -15,7 +15,7 @@ export async function GET(){return protectedApi(async()=>{
   async function read<T>(table:string,columns:string,active:boolean|'abandoned'=false,projectIds?:string[]):Promise<T[]>{
     const rows:T[]=[];
     for(let offset=0;offset<20000;offset+=500){
-      let query=db.from(table).select(columns).order(['crm_leads','crm_contact_profiles','crm_client_activity'].includes(table)?'client_id':['quote_followups','crm_project_archives'].includes(table)?'project_id':table==='crm_logistics'?'opportunity_id':'id').range(offset,offset+499);
+      let query=db.from(table).select(columns).order(['crm_leads','crm_contact_profiles','crm_client_activity'].includes(table)?'client_id':['quote_followups','crm_project_archives','crm_initial_stages'].includes(table)?'project_id':table==='crm_logistics'?'opportunity_id':'id').range(offset,offset+499);
       if(active==='abandoned')query=query.not('deleted_at','is',null);
       else if(active)query=query.is('deleted_at',null);
       if((table==='clients'||table==='crm_client_activity')&&!canViewAll)query=query.eq('owner_id',user.id);
@@ -31,7 +31,7 @@ export async function GET(){return protectedApi(async()=>{
     }
     throw new AccessError('La cartera supera el tamaño de esta vista. Solicita una vista paginada antes de continuar.',422);
   }
-  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes,abandoned,archives,activity]=await Promise.all([
+  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes,abandoned,archives,activity,initialStages]=await Promise.all([
     // RLS returns only assigned reviews and snapshots for visible, active clients.
     read<CrmClient>('clients','id,details,crm_number,created_at,updated_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)',true),
     read<Omit<CrmQuote,'payload'>&{folio:string;total:number}>('quotes','id,client_id,project_id,created_at,sent_on,sent_channel,sent_recorded_at,email_reply_on,is_test,deleted_at,owner_id,folio:payload->>folio,total:payload->calculation->total,client:clients!inner(owner_id,deleted_at)'),
@@ -43,6 +43,7 @@ export async function GET(){return protectedApi(async()=>{
     profile.role==='admin'?read<CrmClient>('clients','id,details,crm_number,updated_at,deleted_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)','abandoned'):[],
     read<ProjectArchive>('crm_project_archives','project_id,client_id,archived_at'),
     read<ClientActivity>('crm_client_activity','client_id,last_activity_at'),
+    read<{project_id:string;initial_stage:CrmStage}>('crm_initial_stages','project_id,initial_stage'),
   ]);
   const activeClients=commercialClients(clients,quotes,leads,intake);
   const projectIds=[...new Set(quotes.filter(q=>!q.is_test&&!q.deleted_at).map(q=>q.project_id))];
@@ -56,7 +57,8 @@ export async function GET(){return protectedApi(async()=>{
   }
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
-  const all=attachIntake(buildCrmEntries(activeClients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}));
+  const initial=new Map(initialStages.map(row=>[row.project_id,row.initial_stage]));
+  const all=attachIntake(buildCrmEntries(activeClients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads,initial),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}));
   const {entries,archivedProjects}=splitProjectArchives(withClientActivity(all,activity),archives);
   const activeIds=new Set(entries.map(e=>e.id));
   return Response.json({

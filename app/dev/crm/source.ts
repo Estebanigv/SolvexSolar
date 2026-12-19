@@ -9,7 +9,7 @@ import {chileDate} from '@/lib/quote-history';
 export function createPreviewSource():CrmSource{
     const day=(offset:number)=>{const date=new Date(chileDate()+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+offset);return date.toISOString().slice(0,10)};
     const names=['Ana Torres','Daniel Pérez','María Soto','Felipe Rojas','Paula Silva','Diego Muñoz','Camila Vera','Tomás Reyes'];
-    let rows:CrmEntry[]=(['new','no_answer','qualified','draft','sent','visit','negotiation','accepted','rejected'] as const).map((stage,i)=>({id:`example-${i}`,kind:i<3?'lead':'project',stage:stage as CrmEntry['stage'],
+    let rows:CrmEntry[]=(['new','no_answer','qualified','prequote','sent','visit','credit','accepted','rejected'] as const).map((stage,i)=>({id:`example-${i}`,kind:i<3?'lead':'project',stage:stage as CrmEntry['stage'],
       client:{id:`00000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,details:{...newQuote().customer,name:names[i%names.length],email:`ejemplo${i}@example.com`,commune:['Colina','Santiago','La Reina','Peñalolén'][i%4]},owner_id:i%2?'sales-b':'sales-a',owner:{full_name:i%2?'Asesora de ejemplo':'Ejecutivo de ejemplo'},updated_at:new Date().toISOString()},
       nextContact:i===1?day(-2):i===3?day(0):i===5?day(2):null,expectedClose:i===6?day(0):null,expected:null,amount:i<3?null:2400000+i*430000,quoteId:i<3?null:`quote-${i}`,folio:i<3?null:`SVX-DEMO-00${i}`,revisions:i===4?2:1,updatedAt:i===1?day(-4)+'T12:00:00Z':i===2?day(-9)+'T12:00:00Z':new Date().toISOString()}));
     rows=rows.map((row,i)=>({...row,contactProfile:{client_id:row.client.id,source:i%2?'referral':'website',priority:i===2?'high':'normal',tags:i<3?['Residencial']:['On Grid'],updated_at:new Date().toISOString()}}));
@@ -41,7 +41,7 @@ export function createPreviewSource():CrmSource{
       chats:i?[]:[{id:entry.client.id,name:entry.client.details.name,linked:true,verified:true,folio:null}]
     }));
     return {
-      recordSend:async(quoteId,sentOn,channel)=>{rows=rows.map(r=>r.quoteId===quoteId?{...r,lastSentOn:sentOn,stage:r.stage==='draft'?'sent':r.stage,lastEmail:channel==='email'?{quoteId,folio:r.folio!,sentOn,recordedAt:new Date().toISOString(),replyOn:null}:r.lastEmail}:r)},
+      recordSend:async(quoteId,sentOn,channel)=>{rows=rows.map(r=>r.quoteId===quoteId?{...r,lastSentOn:sentOn,stage:r.expected?r.stage:'sent',lastEmail:channel==='email'?{quoteId,folio:r.folio!,sentOn,recordedAt:new Date().toISOString(),replyOn:null}:r.lastEmail}:r)},
       reply:async(clientId,email,replyOn)=>{rows=rows.map(r=>r.client.id===clientId&&r.lastEmail?.quoteId===email.quoteId?{...r,lastEmail:{...email,replyOn}}:r)},
       routeTime:async()=>{throw Error('En la demostración puedes abrir la ruta en Maps e ingresar sus minutos.')},
       savePlan:async input=>{const item={...input,updated_at:new Date().toISOString()};plans=[...plans.filter(p=>p.opportunity_id!==input.opportunity_id),item]},

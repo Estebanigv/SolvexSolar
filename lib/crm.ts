@@ -2,7 +2,7 @@ import {clientRef,type SentEmail} from './crm-pipeline';
 import {z} from 'zod';
 import type {QuoteInput, SavedQuote} from './quote';
 import {dateSchema, chileDate} from './quote-history';
-import {stageKeys,type CrmStage,closingFields,type Followup,type ClosingFields} from './followup';
+import {projectStage,stageKeys,type CrmStage,closingFields,type Followup,type ClosingFields} from './followup';
 import type {ContactProfile} from './crm-work';
 
 export {crmStages,stageKeys,type CrmStage} from './followup';
@@ -69,7 +69,7 @@ export function commercialClients(clients:CrmClient[],quotes:Pick<CrmQuote,'clie
 }
 
 // Projects, not quote revisions, are sales opportunities. Unquoted clients remain leads.
-export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmLead[]):CrmEntry[]{
+export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmLead[],initialStages=new Map<string,CrmStage>()):CrmEntry[]{
   const customers=new Map(clients.filter(c=>!c.deleted_at).map(c=>[c.id,c]));
   const projects=new Map<string,CrmQuote[]>();
   for(const q of quotes){
@@ -83,7 +83,7 @@ export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmL
     const latest=versions[0],tracking=latest.followup;
     const sends=versions.filter(q=>q.sent_on).sort((a,b)=>b.sent_on!.localeCompare(a.sent_on!)||(b.sent_recorded_at??'').localeCompare(a.sent_recorded_at??'')||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
     const email=sends.find(q=>q.sent_channel==='email');
-    const stage=tracking?.status??(sends.length?'sent':'draft');
+    const stage=projectStage(tracking?.status,!!sends.length,initialStages.get(id));
     quoted.add(latest.client_id);
     entries.push({id,kind:'project',client:customers.get(latest.client_id)!,
       stage,
@@ -97,7 +97,7 @@ export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmL
   const tracking=new Map(leads.map(l=>[l.client_id,l]));
   for(const client of customers.values())if(!quoted.has(client.id)){
     const lead=tracking.get(client.id);
-    entries.push({id:client.id,kind:'lead',client,stage:lead?.status??'new',stageSince:lead?lead.stage_since:client.created_at,
+    entries.push({id:client.id,kind:'lead',client,stage:lead?projectStage(lead.status,false):'new',stageSince:lead?lead.stage_since:client.created_at,
       nextContact:lead?.next_contact??null,expected:lead?.updated_at??null,
       expectedClose:lead?.expected_close??null,lostReason:lead?.lost_reason??null,
       amount:null,quoteId:null,folio:null,revisions:0,updatedAt:lead?.updated_at??client.created_at??client.updated_at});
