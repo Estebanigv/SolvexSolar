@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {activitySignal,contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
+import {groupBySignal,activitySignal,contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
 import {newQuote} from '../lib/quote';
 import type {CrmEntry} from '../lib/crm';
 const today='2026-10-26';
@@ -33,6 +33,16 @@ for(const [day,tone] of [['26','green'],['24','green'],['23','yellow'],['20','ye
 }
 assert.equal(activitySignal({...base,updatedAt:'2026-10-20T02:00:00Z'},today).tone,'red');
 for(const stage of ['accepted','rejected'] as const)assert.equal(activitySignal({...base,stage},today).tone,'closed');
+const red={...future,updatedAt:'2026-10-19T12:00:00Z'};
+const yellow={...due,updatedAt:'2026-10-23T12:00:00Z'};
+const closed={...red,stage:'rejected' as const};
+const portfolio=[red,yellow,closed,overdue];
+const signals=groupBySignal(portfolio,today);
+assert.deepEqual(signals,{all:portfolio,green:[overdue],yellow:[yellow],red:[red],closed:[closed]});
+assert.deepEqual(signals.red,portfolio.filter(e=>matchesSmartView(e,'stale',today)));
+assert.deepEqual(groupBySignal(portfolio.filter(e=>matchesSmartView(e,'due',today)),today).red,[]);
+assert.deepEqual(groupBySignal([{...red,updatedAt:base.updatedAt}],today).red,[]);
+assert.deepEqual(groupBySignal([yellow],'2026-10-30').red,[yellow]);
 const input=[future,base,due,overdue,{...overdue,id:'closed',stage:'accepted' as const}];
 assert.deepEqual(sortCrmEntries(input,'attention',today).map(e=>e.id),['overdue','today','a','future','closed']);
 assert.equal(input[0],future,'Sorting must not mutate the shared source');

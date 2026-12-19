@@ -12,7 +12,7 @@ import {CrmTasks} from './crm-tasks';
 import {Conversations} from './crm-conversations';
 import {CrmDetail} from './crm-detail';
 import {CrmSmartViews} from './crm-smart-views';
-import {crmSorts,matchesSmartView,sortCrmEntries,type SmartView,type CrmSort} from '@/lib/crm-views';
+import {groupBySignal,type SignalFilter,crmSorts,matchesSmartView,sortCrmEntries,type SmartView,type CrmSort} from '@/lib/crm-views';
 import {contactSources,priorities,type CrmWorkSource} from '@/lib/crm-work';
 import {chileDate} from '@/lib/quote-history';
 import {money,newQuote,quoteSchema,type SavedQuote,type QuoteInput} from '@/lib/quote';
@@ -105,6 +105,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [originFilter,setOriginFilter]=useState(''),[priorityFilter,setPriorityFilter]=useState(''),[statusFilter,setStatusFilter]=useState('all');
   const [search,setSearch]=useState(''),[view,setView]=useState<'board'|'list'>('board');
   const [smartView,setSmartView]=useState<SmartView>('all'),[sort,setSort]=useState<CrmSort>('attention');
+  const [signal,setSignal]=useState<SignalFilter>('all');
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [kind,setKind]=useState<'all'|'lead'|'project'>('all'),[hideEmpty,setHideEmpty]=useState(true);
   const [closing,setClosing]=useState<{entry:CrmEntry;stage:'accepted'|'rejected'}|null>(null);
@@ -147,7 +148,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       if(openRequest&&openedRequest.current!==openRequest.token){
         openedRequest.current=openRequest.token;setInactive(false);
         const target=findCrmTarget(r.entries,openRequest);
-        if(openRequest.pending){setOwner(r.currentUserId??'');setSmartView('attention')}
+        if(openRequest.pending){setSignal('all');setOwner(r.currentUserId??'');setSmartView('attention')}
         setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
         setNotice(target||openRequest.pending||openRequest.area?'': 'Esta oportunidad no está disponible en tu cartera. Puede estar en Abandonados, marcada como prueba o fuera de tus permisos.');
       }
@@ -165,11 +166,14 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     setEntries(rows=>withClientActivity(rows,[{client_id,last_activity_at}]));
   }
   const baseFiltered=useMemo(()=>filterCrmEntries(entries,search,canViewAll?owner:'',false,today).filter(e=>(kind==='all'||e.kind===kind)&&(!originFilter||channelOf(e)===originFilter)&&(!priorityFilter||(e.contactProfile?.priority??'normal')===priorityFilter)&&(statusFilter==='all'||statusFilter==='open'&&!closedCrmEntry(e)||e.stage===statusFilter)),[entries,search,canViewAll,owner,today,kind,originFilter,priorityFilter,statusFilter]);
-  const filtered=useMemo(()=>sortCrmEntries(baseFiltered.filter(e=>matchesSmartView(e,smartView,today)),sort,today),[baseFiltered,smartView,sort,today]);
+  const signalGroups=useMemo(()=>groupBySignal(baseFiltered,today),[baseFiltered,today]);
+  const byColor=signalGroups[signal];
+  const viewGroups=useMemo(()=>smartView==='all'?signalGroups:groupBySignal(baseFiltered.filter(e=>matchesSmartView(e,smartView,today)),today),[baseFiltered,smartView,today,signalGroups]);
+  const filtered=useMemo(()=>sortCrmEntries(viewGroups[signal],sort,today),[viewGroups,signal,sort,today]);
   const visibleStages=Object.entries(crmStages).filter(([stage])=>(!hideEmpty||filtered.some(e=>e.stage===stage)));
-  function resetFilters(preserveOwner=false){setSearch('');if(!preserveOwner)setOwner('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSmartView('all');setHideEmpty(true);setSort('attention')}
+  function resetFilters(preserveOwner=false){setSearch('');if(!preserveOwner)setOwner('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(true);setSort('attention')}
   const extraCount=[originFilter,priorityFilter,statusFilter!=='all',kind!=='all',!hideEmpty,sort!=='attention'].filter(Boolean).length;
-  const hasFilters=!!search||!!extraCount||smartView!=='all';
+  const hasFilters=!!search||!!extraCount||smartView!=='all'||signal!=='all';
   const contacts=[...new Map(filterCrmEntries(entries,search,canViewAll?owner:'',false).map(e=>[e.client.id,e])).values()];
   const clients=[...new Map(entries.filter(e=>!canViewAll||!owner||e.client.owner_id===owner).map(e=>[e.client.id,e.client])).values()];
   const owners=[...new Map([...entries.map(e=>e.client),...archivedProjects.map(e=>e.client),...abandoned].map(c=>[c.owner_id,c.owner?.full_name||'Sin nombre'])).entries()];
@@ -178,7 +182,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     ...archivedProjects.map(project=>({client:project.client,project,date:project.archivedAt})),
   ].filter(row=>!canViewAll||!owner||row.client.owner_id===owner);
   const showArchived=area==='opportunities'&&canTrashLeads&&inactive;
-  const active=filtered.filter(e=>!closedCrmEntry(e)),pending=baseFiltered.filter(e=>contactDue(e,today));
+  const active=filtered.filter(e=>!closedCrmEntry(e)),pending=byColor.filter(e=>contactDue(e,today));
   const requestDelete=canTrashLeads&&dataSource.move?setDeleting:undefined;
   function canTrash(entry:CrmEntry){return !!requestDelete&&(entry.kind==='lead'||!!dataSource.projectArchive)}
   async function restoreLead({client,project}:ArchiveRow){
@@ -273,10 +277,10 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
      {view==='board'&&<label><input type="checkbox" checked={hideEmpty} onChange={e=>setHideEmpty(e.target.checked)}/>Ocultar etapas vacías</label>}
     </div>
     <div className="deal-views">
-      <CrmSmartViews entries={baseFiltered} value={smartView} today={today} onChange={setSmartView}/>
+      <CrmSmartViews entries={byColor} value={smartView} today={today} onChange={setSmartView}/>
       {hasFilters&&<button className="deal-clear" onClick={()=>resetFilters(true)}>Limpiar filtros</button>}
     </div>
-    <PipelineLegend/>
+    <PipelineLegend groups={viewGroups} signal={signal} onSignal={setSignal} loading={loading}/>
     {smartView==='attention'&&<p className="deal-explain">Incluye seguimientos para hoy o vencidos, correos sin respuesta y cotizaciones sin envío desde hace 3 días, y casos sin gestión ni próxima fecha en 7 días.</p>}
     {loading?<div className="crm-empty" role="status"><span className="svx-loading"><RefreshCw className="svx-spin" size={18}/>Cargando tu cartera comercial…</span></div>:!filtered.length?null:view==='board'?
       <DealBoard entries={filtered} today={today} stages={visibleStages} busy={busy} select={setSelected} drop={drop} disabled={quoteDisabled}
@@ -284,7 +288,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
         quote={onQuote?entry=>onQuote(entry.client):undefined}
         start={entry=>{setDragId(entry?.id??null);if(entry){const message=crmOwnershipNotice(entry.client,currentUserId);if(message)toast.info(message)}}}/>
       :<div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Cliente / proyecto</th><th>Etapa</th><th>Valor</th><th>Responsable</th><th>Seguimiento</th></tr></thead><tbody>{filtered.map(entry=><tr key={entry.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><DealAge entry={entry} today={today}/><small>{entry.folio||'Sin cotización'}{entry.revisions>1?` · ${entry.revisions} revisiones`:''}</small><DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/></td><td><span className="crm-stage-badge" data-stage={entry.stage}>{crmStages[entry.stage]}</span></td><td>{entry.amount===null?'Por cotizar':money(entry.amount)}</td><td><CrmOwnerBadge client={entry.client}/></td><td data-due={contactDue(entry,today)}><ActivitySignal entry={entry} today={today}/><NextStep entry={entry} today={today}/></td></tr>)}</tbody></table></div>}
-    {!loading&&!filtered.length&&<div className="crm-empty"><Users size={30}/><h3>{entries.length?'No hay coincidencias':'Tu próxima oportunidad empieza aquí'}</h3><p>{entries.length?'Cambia la búsqueda o los filtros para ver más oportunidades.':'Crea un lead. Los clientes y las cotizaciones guardadas aparecerán automáticamente.'}</p>{entries.length?<Button variant="outline" onClick={()=>resetFilters()}>Limpiar filtros</Button>:<Button onClick={()=>setCreating(true)}>Crear primer lead</Button>}</div>}
+    {!loading&&!filtered.length&&<div className="crm-empty"><Users size={30}/><h3>{entries.length?'No hay coincidencias':'Tu próxima oportunidad empieza aquí'}</h3><p>{entries.length?'Cambia la búsqueda o los filtros para ver más oportunidades.':'Crea un lead. Los clientes y las cotizaciones guardadas aparecerán automáticamente.'}</p>{entries.length?<Button variant="outline" onClick={()=>resetFilters(signal!=='all')}>Limpiar filtros</Button>:<Button onClick={()=>setCreating(true)}>Crear primer lead</Button>}</div>}
     </>}
     <p className="crm-footnote">Las etapas registran el avance comercial. Un cambio de etapa no envía mensajes ni confirma pagos. Solo se consideran fichas activas y cotizaciones reales.</p>
     {selected&&<CrmDetail onActivity={registerActivity} onProgress={async()=>{setSelected(null);await load();onChange?.();setNotice('Seguimiento actualizado.')}} onLogistics={()=>{setSelected(null);setArea('logistics');onPanelChange?.(true)}} onDelete={canTrash(selected)?()=>setDeleting(selected):undefined} currentUserId={currentUserId} key={selected.id} entry={selected} related={entries.filter(e=>e.client.id===selected.client.id)} source={dataSource} onAssigned={async()=>{setEntries(rows=>rows.filter(e=>e.client.id!==selected.client.id));setSelected(null);await load();onChange?.();setNotice('Responsable actualizado. El cliente conserva sus proyectos, notas y tareas.')}} onProfile={profile=>{setEntries(rows=>rows.map(e=>e.client.id===profile.client_id?{...e,contactProfile:profile}:e));setSelected(e=>e?{...e,contactProfile:profile}:e)}} onClose={()=>setSelected(null)} onSave={saveDetail} onQuote={onQuote} onPreview={onPreview} quoteDisabled={quoteDisabled}/>}

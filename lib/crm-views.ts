@@ -10,13 +10,20 @@ const dayNumber=(day:string)=>Date.parse(day.slice(0,10)+'T12:00:00Z')/86400000;
 export function daysWithoutChanges(entry:CrmEntry,today:string){
  return Math.max(0,Math.floor(dayNumber(today)-dayNumber(chileDate(entry.updatedAt))));
 }
-export function activitySignal(entry:CrmEntry,today:string){
+export type SignalTone='green'|'yellow'|'red'|'closed';
+export type SignalFilter='all'|SignalTone;
+export function activitySignal(entry:CrmEntry,today:string):{tone:SignalTone;label:string}{
  if(closedCrmEntry(entry))return {tone:'closed',label:'Cerrada'};
  const days=daysWithoutChanges(entry,today);
  return {
   tone:days>=STALE_DAYS?'red':days>=WAIT_DAYS?'yellow':'green',
   label:days===0?'0 días sin gestión':days===1?'1 día sin gestión':days+' días sin gestión',
  };
+}
+export function groupBySignal(entries:CrmEntry[],today:string){
+ const groups:Record<SignalFilter,CrmEntry[]>={all:entries,green:[],yellow:[],red:[],closed:[]};
+ for(const entry of entries)groups[activitySignal(entry,today).tone].push(entry);
+ return groups;
 }
 export function matchesSmartView(entry:CrmEntry,view:SmartView,today:string){
  if(view==='all')return true;
@@ -27,7 +34,7 @@ export function matchesSmartView(entry:CrmEntry,view:SmartView,today:string){
   case 'overdue':return !!entry.nextContact&&entry.nextContact<today;
   case 'unplanned':return !entry.nextContact;
   case 'closing':return !!entry.expectedClose&&entry.expectedClose.slice(0,7)===today.slice(0,7);
-  case 'stale':return daysWithoutChanges(entry,today)>=STALE_DAYS;
+  case 'stale':return activitySignal(entry,today).tone==='red';
  }
 }
 export function contactIndicator(entry:CrmEntry,today:string){

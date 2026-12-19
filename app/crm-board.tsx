@@ -2,7 +2,7 @@
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
-import {activitySignal,contactIndicator} from '@/lib/crm-views';
+import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
 import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
 import {crmStages,type CrmEntry,type CrmStage} from '@/lib/crm';
 import {channelOf,investment} from '@/lib/crm-intake';
@@ -21,18 +21,30 @@ export function ContactLinks({entry,compact=false}:{entry:CrmEntry;compact?:bool
   {email&&<a aria-label={'Correo de '+name} title={'Correo de '+name} href={'mailto:'+email}><Mail size={16}/>{!compact&&'Correo'}</a>}
  </div>
 }
-export function PipelineLegend(){
- return <details className="pipeline-legend">
-  <summary>
-   <span>Leyenda de colores <ChevronDown size={15} aria-hidden="true"/></span>
-   <span className="signal-key">Sin gestión
-    <span data-signal="green"><span className="sr-only">Verde </span>0–{WAIT_DAYS-1} días</span>
-    <span data-signal="yellow"><span className="sr-only">Amarillo </span>{WAIT_DAYS}–{STALE_DAYS-1} días</span>
-    <span data-signal="red"><span className="sr-only">Rojo </span>{STALE_DAYS}+ días</span>
-    <span data-signal="closed"><span className="sr-only">Gris </span>Cerrada</span>
-   </span>
-  </summary>
-  <div className="pipeline-guide">
+const signalOptions=[
+ {key:'all',label:'Todos',range:''},
+ {key:'green',label:'Verde',range:`0–${WAIT_DAYS-1} días`},
+ {key:'yellow',label:'Amarillo',range:`${WAIT_DAYS}–${STALE_DAYS-1} días`},
+ {key:'red',label:'Rojo',range:`${STALE_DAYS}+ días`},
+ {key:'closed',label:'Cerradas',range:''},
+] as const;
+
+export function PipelineLegend({groups,signal,onSignal,loading}:{
+ groups:Record<SignalFilter,CrmEntry[]>;signal:SignalFilter;onSignal:(tone:SignalFilter)=>void;loading:boolean;
+}){
+ return <div className="pipeline-legend">
+  <div className="signal-filters" role="group" aria-label="Filtrar por semáforo de gestión">
+   <span>Sin gestión</span>
+   {signalOptions.map(({key,label,range})=>
+    <button key={key} type="button" data-signal={key} aria-pressed={signal===key}
+     onClick={()=>onSignal(signal===key?'all':key)}>
+     {label}{range&&<span> {range}</span>} <strong>{loading?'—':groups[key].length}</strong>
+    </button>
+   )}
+  </div>
+  <details>
+   <summary>Leyenda de colores <ChevronDown size={15} aria-hidden="true"/></summary>
+   <div className="pipeline-guide">
    <strong>Color de la línea superior de cada etapa</strong>
    <ul>{Object.entries(crmStages).map(([key,label])=>
     <li className="crm-legend-stage" key={key} data-stage={key}>{label}</li>
@@ -41,7 +53,8 @@ export function PipelineLegend(){
    <p>Cuenta días calendario en horario de Chile desde el ingreso o la última gestión. Incluye seguimientos, cotizaciones, envíos y respuestas de correo registradas. Las notas, las tareas completadas y los mensajes enviados al cliente cuentan para todos sus proyectos.</p>
    <p>El próximo contacto y las alertas de envío se muestran por separado. Las oportunidades ganadas o perdidas quedan en gris.</p>
   </div>
- </details>
+  </details>
+ </div>
 }
 
 export function ActivitySignal({entry,today}:{entry:CrmEntry;today:string}){
