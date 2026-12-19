@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
+import {activitySignal,contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
 import {newQuote} from '../lib/quote';
 import type {CrmEntry} from '../lib/crm';
 const today='2026-10-26';
@@ -27,6 +27,12 @@ assert.deepEqual(contactIndicator(overdue,today),{tone:'overdue',label:'Vencido 
 assert.equal(contactIndicator({...base,nextContact:'2026-10-24'},today).label,'Vencido hace 2 días');
 assert.equal(contactIndicator(due,today).tone,'today');
 assert.equal(contactIndicator({...overdue,stage:'rejected'},today).tone,'closed');
+for(const [day,tone] of [['26','green'],['24','green'],['23','yellow'],['20','yellow'],['19','red']]){
+ const row={...future,updatedAt:'2026-10-'+day+'T12:00:00Z'};
+ assert.equal(activitySignal(row,today).tone,tone);
+}
+assert.equal(activitySignal({...base,updatedAt:'2026-10-20T02:00:00Z'},today).tone,'red');
+for(const stage of ['accepted','rejected'] as const)assert.equal(activitySignal({...base,stage},today).tone,'closed');
 const input=[future,base,due,overdue,{...overdue,id:'closed',stage:'accepted' as const}];
 assert.deepEqual(sortCrmEntries(input,'attention',today).map(e=>e.id),['overdue','today','a','future','closed']);
 assert.equal(input[0],future,'Sorting must not mutate the shared source');

@@ -1,5 +1,5 @@
 import {crmOwnershipNotice} from '../lib/crm-ownership';
-import {commercialClients,splitProjectArchives} from '../lib/crm';
+import {stageKeys,withClientActivity,commercialClients,splitProjectArchives} from '../lib/crm';
 import assert from 'node:assert/strict';
 import {buildCrmEntries,quoteCrmTarget,findCrmTarget,contactDue,filterCrmEntries,leadFollowupSchema,crmNoteSchema,type CrmClient,type CrmQuote} from '../lib/crm';
 import {newQuote,calculate,initialProducts,initialSettings} from '../lib/quote';
@@ -36,7 +36,22 @@ assert.equal(contactDue({...due,stage:'accepted'},'2026-10-26'),false);
 assert.equal(contactDue({...due,nextContact:'2026-10-27'},'2026-10-26'),false);
 const id='00000000-0000-4000-8000-000000000001';
 assert.equal(leadFollowupSchema.safeParse({client_id:id,status:'qualified',next_contact:'2026-02-30',expected:null}).success,false);
-assert.equal(leadFollowupSchema.safeParse({client_id:id,status:'accepted',next_contact:null,expected:null}).success,false,'Leads must be quoted before winning a project');
+assert.equal(stageKeys.length,17);
+for(const status of stageKeys){
+  const input={client_id:id,status,next_contact:null,expected:null};
+  assert.equal(leadFollowupSchema.parse(input).status,status);
+  assert.equal(followupSchema.parse(input).status,status);
+  const [project]=buildCrmEntries([clients[0]],[{...base,followup:{status,next_contact:null,updated_at:'2026-10-26T12:00:00Z'}}],[]);
+  assert.equal(project.stage,status,'Manual stage wins even after delivery');
+  assert.equal(project.lastSentOn,base.sent_on);
+  assert.equal(project.folio,base.payload.folio);
+}
+assert.equal(followupSchema.safeParse({status:'invalid',next_contact:null,expected:null}).success,false);
+assert.equal(leadFollowupSchema.safeParse({client_id:id,status:'invalid',next_contact:null,expected:null}).success,false);
+const recent='2026-10-28T12:00:00Z';
+const managed=withClientActivity(entries,[{client_id:'a',last_activity_at:recent},{client_id:'b',last_activity_at:'2020-01-01T00:00:00Z'}]);
+assert.equal(managed.filter(e=>e.updatedAt===recent).length,2);
+assert.equal(managed.find(e=>e.client.id==='b')?.updatedAt,clients[1].updated_at);
 assert.equal(crmNoteSchema.safeParse({client_id:id,body:'  '}).success,false);
 assert.equal(crmNoteSchema.safeParse({client_id:id,body:'x'.repeat(4001)}).success,false);
 assert.equal(crmNoteSchema.parse({client_id:id,body:' Reunión agendada '}).body,'Reunión agendada');

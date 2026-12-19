@@ -3,6 +3,7 @@ import {chileDate,dateSchema} from './quote-history';
 import type {CrmEntry} from './crm';
 
 export const WAIT_DAYS=3;
+export const STALE_DAYS=7;
 export const workFields=z.object({
   origin:z.string().trim().max(300),destination:z.string().trim().max(300),
   drive_minutes:z.number().int().min(1).max(10080).nullable(),
@@ -38,7 +39,7 @@ export function attentionReason(entry:CrmEntry,today=chileDate()){
     const days=daysBetween(chileDate(entry.firstQuotedAt),today);
     if(days>=WAIT_DAYS)return 'Cotización sin envío registrado hace '+days+' días';
   }
-  if(!entry.nextContact&&daysBetween(chileDate(entry.updatedAt),today)>=7)return 'Sin cambios ni próximo contacto en 7 días';
+  if(!entry.nextContact&&daysBetween(chileDate(entry.updatedAt),today)>=STALE_DAYS)return 'Sin próximo contacto programado';
   return null;
 }
 export const shortDate=(day:string)=>day.split('-').reverse().join('/');

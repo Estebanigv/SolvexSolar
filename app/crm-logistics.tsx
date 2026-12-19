@@ -11,7 +11,7 @@ function status({entry,plan}:Job){
   if(plan?.installed_on)return 'Instalación terminada';
   if(plan?.planned_on)return plan.planned_on<chileDate()?'Instalación atrasada':'Instalación programada';
   if(plan)return 'Falta programar instalación';
-  return entry.stage==='accepted'?'Cotización aceptada':'Visita por aprobar';
+  return entry.stage==='accepted'?(entry.kind==='lead'?'Lead ganado':'Cotización aceptada'):'Visita por aprobar';
 }
 export function CrmLogistics({entries,plans,source,onSaved}:{entries:CrmEntry[];plans:WorkPlan[];source:CrmSource;onSaved:()=>Promise<boolean>}){
   const [filter,setFilter]=useState('Todas');
@@ -66,7 +66,7 @@ function PlanEditor({job:{entry,plan},source,onClose,onSaved}:{job:Job;source:Cr
   }
   const maps='https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin:values.origin,destination:values.destination,travelmode:'driving'});
   return <form className="crm-operations crm-form crm-detail-section" onSubmit={e=>{e.preventDefault();void save()}}>
-    <h3>{entry.client.details.name}</h3><p>{entry.folio??clientRef(entry.client.crm_number)} · {values.approval==='quote'?'Cotización aceptada':'Aprobación de visita técnica'}</p>
+    <h3>{entry.client.details.name}</h3><p>{entry.folio??clientRef(entry.client.crm_number)} · {values.approval==='quote'?(entry.kind==='lead'?'Lead ganado':'Cotización aceptada'):'Aprobación de visita técnica'}</p>
     <fieldset disabled={saving||routing}><legend>De la aprobación a la instalación</legend>
       <label>Fecha de aprobación<input type="date" required disabled={!!plan} max={today} value={values.approved_on} onChange={e=>setValues({...values,approved_on:e.target.value})}/></label>
       <label>Instalación prevista<input type="date" min={values.approved_on} value={values.planned_on??''} onChange={e=>setValues({...values,planned_on:e.target.value||null})}/></label>

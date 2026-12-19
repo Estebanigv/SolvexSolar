@@ -67,6 +67,10 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
     assert.equal(url.searchParams.get('message_id'),'eq.12345678901234567890');
     return Response.json(globalThis.__crmRoute.foreign?null:{content:'\\x4f676753001122334455',media_type:'audio/mpeg'});
   }
+  if(url.pathname.endsWith('/crm_client_activity')){
+    assert.equal(url.searchParams.get('owner_id'),globalThis.__crmRoute.supervisor?null:'eq.'+userId);
+    return Response.json([{client_id:'older-client',last_activity_at:'2026-10-27T12:00:00Z'}]);
+  }
   if(url.pathname.endsWith('/crm_inbox'))return Response.json([{client_id:id}]);
   if(url.pathname.endsWith('/crm_messages')){
     if(url.searchParams.has('intake_id')){
@@ -199,6 +203,7 @@ try{
   requests.length=0;
   const response=await route.GET();assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
   const initial=await response.json();assert.equal(initial.entries.length,501,'Read older client pages');assert.equal(initial.currentUserId,userId,'Identity for My leads comes from the server');
+  assert.equal(initial.entries.find(e=>e.id==='older-client').updatedAt,'2026-10-27T12:00:00Z');
   assert.deepEqual(initial.abandoned,[]);
   assert.equal(initial.canTrashLeads,false,'Sales cannot delete leads');
   const edit={client_id:id,status:'qualified',next_contact:null,expected:'2026-10-26T12:00:00Z'};
@@ -207,6 +212,8 @@ try{
   assert.equal((await route.PUT(request('PUT',{...edit,status:'no_answer',...closing}))).status,409);
   assert.equal(requests.at(-1).body.lost_reason,'Proyecto postergado');
   const context={params:Promise.resolve({id})};
+  assert.equal((await crmFollowup.PUT(request('PUT',{...edit,status:'sizing'}),context)).status,409);
+  assert.equal(requests.at(-1).body.status,'sizing');
   assert.equal((await followup.PUT(request('PUT',{...edit,status:'negotiation',...closing}),context)).status,409);
   assert.equal(requests.at(-1).body.expected_close,'2026-11-20');
   assert.equal('expected' in requests.at(-1).body,false);

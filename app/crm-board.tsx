@@ -1,10 +1,10 @@
 'use client';
 import {useRef,useState,useEffect,useMemo} from 'react';
-import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
+import {CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
-import {contactIndicator} from '@/lib/crm-views';
-import {attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
-import type {CrmEntry,CrmStage} from '@/lib/crm';
+import {activitySignal,contactIndicator} from '@/lib/crm-views';
+import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
+import {crmStages,type CrmEntry,type CrmStage} from '@/lib/crm';
 import {channelOf,investment} from '@/lib/crm-intake';
 import {contactSources} from '@/lib/crm-work';
 import {money} from '@/lib/quote';
@@ -21,6 +21,34 @@ export function ContactLinks({entry,compact=false}:{entry:CrmEntry;compact?:bool
   {email&&<a aria-label={'Correo de '+name} title={'Correo de '+name} href={'mailto:'+email}><Mail size={16}/>{!compact&&'Correo'}</a>}
  </div>
 }
+export function PipelineLegend(){
+ return <details className="pipeline-legend">
+  <summary>
+   <span>Leyenda de colores <ChevronDown size={15} aria-hidden="true"/></span>
+   <span className="signal-key">Sin gestión
+    <span data-signal="green"><span className="sr-only">Verde </span>0–{WAIT_DAYS-1} días</span>
+    <span data-signal="yellow"><span className="sr-only">Amarillo </span>{WAIT_DAYS}–{STALE_DAYS-1} días</span>
+    <span data-signal="red"><span className="sr-only">Rojo </span>{STALE_DAYS}+ días</span>
+    <span data-signal="closed"><span className="sr-only">Gris </span>Cerrada</span>
+   </span>
+  </summary>
+  <div className="pipeline-guide">
+   <strong>Color de la línea superior de cada etapa</strong>
+   <ul>{Object.entries(crmStages).map(([key,label])=>
+    <li className="crm-legend-stage" key={key} data-stage={key}>{label}</li>
+   )}</ul>
+   <strong>Semáforo de gestión</strong>
+   <p>Cuenta días calendario en horario de Chile desde el ingreso o la última gestión. Incluye seguimientos, cotizaciones, envíos y respuestas de correo registradas. Las notas, las tareas completadas y los mensajes enviados al cliente cuentan para todos sus proyectos.</p>
+   <p>El próximo contacto y las alertas de envío se muestran por separado. Las oportunidades ganadas o perdidas quedan en gris.</p>
+  </div>
+ </details>
+}
+
+export function ActivitySignal({entry,today}:{entry:CrmEntry;today:string}){
+ const {tone,label}=activitySignal(entry,today);
+ return <span className="activity-signal" data-signal={tone} title={tone==='closed'?crmStages[entry.stage]:'Última gestión o ingreso · '+shortDate(chileDate(entry.updatedAt))}>{label}</span>;
+}
+
 export function NextStep({entry,today}:{entry:CrmEntry;today:string}){
  const alert=attentionReason(entry,today);
  const indicator=contactIndicator(entry,today);
@@ -147,6 +175,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
          {entry.contactProfile?.tags.slice(0,2).map(tag=><span key={tag}>{tag}</span>)}
         </span>
         {entry.expectedClose&&<span className="deal-place">Cierre previsto el {shortDate(entry.expectedClose)}</span>}
+        <ActivitySignal entry={entry} today={today}/>
         <NextStep entry={entry} today={today}/>
        </button>
        <DeleteLeadButton entry={entry} onDelete={onDelete} busy={busy} compact/>

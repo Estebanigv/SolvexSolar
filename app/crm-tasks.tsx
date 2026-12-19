@@ -12,7 +12,7 @@ import {CrmOwnerBadge,CrmOwnershipNotice} from './crm-ownership';
 import {toast} from 'sonner';
 
 const displayDate=(date:string)=>date.split('-').reverse().join('/');
-export function CrmTasks({source,clients,clientId=null,compact=false,currentUserId='',scopeOwnerId}:{currentUserId?:string;scopeOwnerId?:string;source:CrmWorkSource;clients:CrmClient[];clientId?:string|null;compact?:boolean}){
+export function CrmTasks({source,clients,onActivity,clientId=null,compact=false,currentUserId='',scopeOwnerId}:{onActivity?:(id:string,at:string)=>void;currentUserId?:string;scopeOwnerId?:string;source:CrmWorkSource;clients:CrmClient[];clientId?:string|null;compact?:boolean}){
  const [rows,setRows]=useState<CrmTask[]>([]),[status,setStatus]=useState<CrmTask['status']>('pending'),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [dateFilter,setDateFilter]=useState('all'),[search,setSearch]=useState(''),[owner,setOwner]=useState(''),[editing,setEditing]=useState<CrmTask|null|undefined>(),[busy,setBusy]=useState<string|null>(null);
  const reload=useCallback(async()=>{setLoading(true);setError('');try{setRows(await readAllTasks(source,clientId,status))}catch(e){setError((e as Error).message)}finally{setLoading(false)}},[source,clientId,status]);
@@ -23,7 +23,9 @@ export function CrmTasks({source,clients,clientId=null,compact=false,currentUser
  const owners=[...new Map(rows.filter(t=>t.client).map(t=>[t.client!.owner_id,t.client!.owner?.full_name||'Sin nombre'])).entries()];
  async function changeStatus(task:CrmTask,next:CrmTask['status']){
   const message=crmOwnershipNotice(task.client??clients.find(c=>c.id===task.client_id),currentUserId);if(message)toast.info(message);
-  setBusy(task.id);setError('');try{await source.updateTask({...task,status:next,expected:task.updated_at});await reload();setNotice(next==='completed'?'Tarea completada.':next==='cancelled'?'Tarea cancelada. Puedes reabrirla desde Canceladas.':'Tarea reabierta.')}catch(e){setError((e as Error).message)}finally{setBusy(null)}
+  setBusy(task.id);setError('');try{const result=await source.updateTask({...task,status:next,expected:task.updated_at});
+  if(result.task.completed_at)onActivity?.(task.client_id,result.task.completed_at);
+  await reload();setNotice(next==='completed'?'Tarea completada.':next==='cancelled'?'Tarea cancelada. Puedes reabrirla desde Canceladas.':'Tarea reabierta.')}catch(e){setError((e as Error).message)}finally{setBusy(null)}
  }
  return <section className="crm-agenda" data-compact={compact} aria-label={compact?'Tareas del cliente':'Agenda comercial'}>
   <header className="crm-agenda-heading"><div><h2>{compact?'Tareas del cliente':'Agenda comercial'}</h2><p>{compact?'Llamadas, visitas y próximos pasos de este cliente.':'Organiza el trabajo de cada día y continúa cada oportunidad a tiempo.'}</p></div><div className="crm-actions"><Button variant="outline" aria-label="Actualizar tareas" disabled={loading||!!busy} onClick={()=>void reload()}><RefreshCw size={16}/></Button><Button disabled={!clients.length} onClick={()=>setEditing(null)}><Plus size={16}/>Nueva tarea</Button></div></header>
