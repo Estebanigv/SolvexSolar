@@ -113,6 +113,11 @@
  .crm-table .crm-delete-lead{min-height:44px}
 }
 .crm-confirm-delete{background:#a53825;color:#fff}.crm-confirm-delete:hover{background:#862a1b}
+.crm-dialog .crm-actions:has(.crm-confirm-delete){flex-wrap:wrap;min-width:0}
+.crm-dialog .crm-actions .crm-confirm-delete{height:auto;min-height:44px;white-space:normal}
+@media(max-width:460px){
+ .crm-dialog .crm-actions:has(.crm-confirm-delete)>button{width:100%;min-height:44px}
+}
 
 .crm-timing {display:grid;gap:4px;font-size:.8rem;color:#476271;margin:.5rem 0;line-height:1.45}
 .crm-timing .crm-attention {color:#8b4013;background:#fff1d9;padding:.25rem .5rem;border-radius:5px;justify-self:start}

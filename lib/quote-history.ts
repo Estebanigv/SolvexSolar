@@ -4,6 +4,7 @@ import {memberColors} from './member-color';
 import type {SavedQuote} from './quote';
 
 export type HistoryQuote=SavedQuote&{
+  projectArchived?:boolean;
   followup?:Followup|null;
   owner?:{id:string;name:string;identification_color?:string|null};
   responsibleColor?:string|null;

@@ -32,6 +32,21 @@ export type CrmEntry = {
 };
 export type CrmNote = {id:string;body:string;created_at:string;author_id:string;author?:{full_name:string}|null};
 
+export type ArchivedProject=CrmEntry&{archivedAt:string};
+export type ProjectArchive={project_id:string;client_id:string;archived_at:string};
+export function splitProjectArchives(rows:CrmEntry[],archives:ProjectArchive[]){
+  // Group all revisions before hiding projects. The last archived project
+  // must not turn its client back into a brand new lead.
+  const byProject=new Map(archives.map(a=>[a.project_id,a]));
+  const entries:CrmEntry[]=[],archivedProjects:ArchivedProject[]=[];
+  for(const row of rows){
+    const archived=row.kind==='project'?byProject.get(row.id):undefined;
+    if(archived&&archived.client_id===row.client.id)archivedProjects.push({...row,archivedAt:archived.archived_at});
+    else entries.push(row);
+  }
+  return {entries,archivedProjects};
+}
+
 export type CrmTarget = {projectId?:string;clientId?:string;area?:'tasks'|'opportunities'|'logistics';pending?:boolean};
 export function quoteCrmTarget(quote:Pick<SavedQuote,'id'|'projectId'|'isTest'|'input'>):CrmTarget|null{
   if(quote.id==='draft'||(quote.isTest??quote.input.isTest))return null;

@@ -36,12 +36,18 @@ export async function GET(request:Request){return protectedApi(async()=>{
   const {data:members,error:memberError}=await db.from('profiles').select('id,email,identification_color');
   if(memberError)databaseError(memberError);
   const ids=[...new Set((data??[]).map(q=>q.project_id))];
-  const tracking=ids.length?await db.from('quote_followups').select('*').in('project_id',ids):{data:[],error:null};if(tracking.error)databaseError(tracking.error);
+  const [tracking,archives]=await Promise.all([
+    ids.length?db.from('quote_followups').select('*').in('project_id',ids):{data:[],error:null},
+    activeOnly&&ids.length?db.from('crm_project_archives').select('project_id').in('project_id',ids):{data:[],error:null},
+  ]);
+  if(tracking.error)databaseError(tracking.error);
+  if(archives.error)databaseError(archives.error);
+  const archived=new Set(archives.data?.map(row=>row.project_id));
   return Response.json({quotes:(data??[]).map(row=>{
     const owner=Array.isArray(row.owner)?row.owner[0]:row.owner;
     const snapshot=row.payload as SavedQuote;
     const adviser=snapshot.settings.advisers?.find(a=>a.id===snapshot.input.adviserId);
     const responsibleColor=resolveResponsibleColor(adviser?.email,{id:row.owner_id,identification_color:owner?.identification_color},members??[]);
-    return {...row.payload,isTest:row.is_test,projectId:row.project_id,parentQuoteId:row.parent_quote_id,followup:tracking.data?.find(f=>f.project_id===row.project_id)??null,responsibleColor,date:row.created_at,owner:{id:row.owner_id,name:owner?.full_name||owner?.email||'Usuario'},sentOn:row.sent_on,sentChannel:row.sent_channel,deletedAt:row.deleted_at,purgeStartedAt:row.purge_started_at};
+    return {...row.payload,projectArchived:archived.has(row.project_id),isTest:row.is_test,projectId:row.project_id,parentQuoteId:row.parent_quote_id,followup:tracking.data?.find(f=>f.project_id===row.project_id)??null,responsibleColor,date:row.created_at,owner:{id:row.owner_id,name:owner?.full_name||owner?.email||'Usuario'},sentOn:row.sent_on,sentChannel:row.sent_channel,deletedAt:row.deleted_at,purgeStartedAt:row.purge_started_at};
   }),total:count??0},{headers:privateHeaders});
 })}

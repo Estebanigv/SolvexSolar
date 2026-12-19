@@ -39,6 +39,12 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
     assert.deepEqual(JSON.parse(init.body),{decision_note:'Revisión de prueba'});
     return Response.json(globalThis.__crmRoute.stale?null:{reviewed_at:'2026-12-11',decision_note:'Revisión de prueba'});
   }
+  if(url.pathname.endsWith('/rpc/crm_set_project_archive')){
+    const params=JSON.parse(init.body);
+    assert.deepEqual(params,{p_client:id,p_project:id,p_quote:id,p_owner:userId,p_restore_at:params.p_restore_at});
+    if(globalThis.__crmRoute.stale)return Response.json({code:'40001'},{status:400});
+    return Response.json('2026-12-19T17:45:00+00:00');
+  }
   if(url.pathname.endsWith('/rpc/crm_trash_lead')){
     assert.deepEqual(JSON.parse(init.body),{client:id,expected_owner:userId,expected_updated_at:'2026-10-26T12:00:00Z'});
     const code=globalThis.__crmRoute.trashError;
@@ -286,6 +292,18 @@ try{
   assert.equal(requests.length,deniedStart);
   const lead={client:id,expected_owner:userId,expected_updated_at:'2026-10-26T12:00:00Z'};
   const trash=(body=lead)=>route.PATCH(request('PATCH',body));
+  const project={client:id,project:id,quote:id,expected_owner:userId,restore_at:null};
+  assert.equal((await trash(project)).status,403);
+  globalThis.__crmRoute.role='admin';
+  assert.equal((await trash({...project,quote:'bad'})).status,400);
+  assert.equal((await trash({...project,canViewAll:true})).status,400);
+  const {archivedAt}=await (await trash(project)).json();
+  assert.equal(archivedAt,'2026-12-19T17:45:00+00:00');
+  assert.equal((await (await trash({...project,restore_at:archivedAt})).json()).archivedAt,null);
+  globalThis.__crmRoute.stale=true;
+  assert.equal((await trash(project)).status,409);
+  delete globalThis.__crmRoute.stale;
+  delete globalThis.__crmRoute.role;
   assert.equal((await trash()).status,403);
   assert.equal(requests.some(r=>r.url.pathname.endsWith('/rpc/crm_trash_lead')),false);
   globalThis.__crmRoute.role='admin';

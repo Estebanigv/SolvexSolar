@@ -1,7 +1,7 @@
 import {quoteGroups} from './followup';
 import {chileDate,responsible,quotePersonColor,type HistoryQuote} from './quote-history';
 export function managementSummary(quotes:HistoryQuote[],month:string){
- const active=quoteGroups(quotes.filter(q=>!q.deletedAt&&!(q.isTest??q.input.isTest)));
+ const active=quoteGroups(quotes.filter(q=>!q.deletedAt&&!q.projectArchived&&!(q.isTest??q.input.isTest)));
  const created=active.filter(rows=>chileDate(rows[rows.length-1].date).startsWith(month)).map(rows=>({...rows[0],sentOn:rows.find(q=>q.sentOn)?.sentOn??null}));
  const sent=active.flatMap(rows=>{const sent=rows.filter(q=>q.sentOn?.startsWith(month)).sort((a,b)=>b.sentOn!.localeCompare(a.sentOn!)||b.date.localeCompare(a.date));return sent.length?[sent[0]]:[]});
  const valued=sent.filter(q=>q.calculation.complete&&Number.isFinite(q.calculation.total));

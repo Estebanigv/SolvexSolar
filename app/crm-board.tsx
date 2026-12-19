@@ -40,9 +40,10 @@ export function DealAge({entry,today}:{entry:CrmEntry;today:string}){
 export function DeleteLeadButton({entry,onDelete,busy,compact=false}:{
  entry:CrmEntry;onDelete?:(entry:CrmEntry)=>void;busy:boolean;compact?:boolean;
 }){
- if(!onDelete||entry.kind!=='lead')return null;
+ if(!onDelete)return null;
+ const label=entry.kind==='project'?'Marcar como abandonado el proyecto '+entry.folio:'Marcar como abandonado a '+entry.client.details.name;
  return <button type="button" className={'crm-delete-lead'+(compact?' crm-card-delete':'')}
-   disabled={busy} title="Marcar como abandonado" aria-label={'Marcar como abandonado a '+entry.client.details.name}
+   disabled={busy} title={label} aria-label={label}
    onClick={()=>onDelete(entry)}><Archive size={16} aria-hidden="true"/>{!compact&&'Abandonar'}</button>;
 }
 type Props={
