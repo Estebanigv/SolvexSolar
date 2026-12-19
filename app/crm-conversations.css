@@ -60,3 +60,24 @@
  .svx-bubble{max-width:94%}
  .svx-origin span{white-space:normal;max-height:36px;overflow:auto}
 }
+.svx-loading{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#43646a;font-size:13px}
+.svx-spin{animation:svx-spin 900ms linear infinite}
+.svx-progress{height:3px;background:linear-gradient(to right,transparent,#27856a,transparent) no-repeat;background-size:40% 100%;animation:svx-progress 1.1s ease infinite}
+@keyframes svx-spin{to{transform:rotate(360deg)}}
+@keyframes svx-progress{from{background-position:-80% 0}to{background-position:180% 0}}
+.svx-media-tabs{display:flex;flex-shrink:0;gap:6px;overflow:auto;padding:8px 14px;border-bottom:1px solid var(--edge);scrollbar-width:thin}
+.svx-media-tabs button{padding:6px 10px;font-size:12px}
+.svx-media-tabs button[aria-pressed=true]{color:white;background:var(--tone)}
+.svx-attachment{max-width:100%;width:clamp(210px,24vw,300px)}
+.svx-photo{width:100%;aspect-ratio:1.47;display:grid;place-items:center;background:#e6eeef;position:relative;border-radius:9px;overflow:hidden}
+.svx-photo>span{position:absolute;color:#395865;font-size:12px}
+.svx-photo img{width:100%;height:100%;position:absolute;object-fit:contain;transition:opacity .18s ease}
+.svx-file-row{display:flex;align-items:center;gap:9px;color:var(--tone);padding-block:6px}
+.svx-file-row>a:first-of-type{display:grid;flex:1;min-width:0;line-height:1.45;font-size:13px;color:#164a47;text-decoration:none}
+.svx-file-row>a:first-of-type:hover strong{text-decoration:underline}
+.svx-file-row>a:last-of-type{display:grid;place-items:center;min-height:36px;min-width:36px;border-radius:50%;background:#ffffffbf;border:1px solid #c4dbd1}
+.svx-file-row span{font-size:11px;color:var(--soft)}
+.svx-file-row svg{flex-shrink:0}
+.svx-log .svx-bubble:has(.svx-attachment){max-width:94%}
+@media(max-width:550px){.svx-media-tabs{padding:6px;gap:4px}.svx-media-tabs button{font-size:11px;padding:7px 6px}}
+@media(prefers-reduced-motion:reduce){.svx-spin,.svx-progress{animation:none}.svx-photo img{transition:none}}

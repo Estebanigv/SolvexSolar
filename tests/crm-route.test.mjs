@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import {createRequire} from 'node:module';
 import {createClient} from '@supabase/supabase-js';
 const require=createRequire(import.meta.url);
-for(const [name,path] of [['inbox','app/api/crm/conversations/route.ts'],['voice','app/api/crm/conversations/audio/route.ts'],['crm','app/api/crm/route.ts'],['notes','app/api/crm/notes/route.ts'],['tasks','app/api/crm/tasks/route.ts'],['contact','app/api/crm/contact/route.ts'],['followup','app/api/projects/[id]/followup/route.ts'],['crmFollowup','app/api/crm/projects/[id]/followup/route.ts'],['assignment','app/api/crm/assignment/route.ts']]){
+for(const [name,path] of [['files','app/api/crm/conversations/file/route.ts'],['inbox','app/api/crm/conversations/route.ts'],['voice','app/api/crm/conversations/audio/route.ts'],['crm','app/api/crm/route.ts'],['notes','app/api/crm/notes/route.ts'],['tasks','app/api/crm/tasks/route.ts'],['contact','app/api/crm/contact/route.ts'],['followup','app/api/projects/[id]/followup/route.ts'],['crmFollowup','app/api/crm/projects/[id]/followup/route.ts'],['assignment','app/api/crm/assignment/route.ts']]){
   await build({entryPoints:[path],outfile:`.sites-runtime/${name}-route-test.cjs`,bundle:true,platform:'node',format:'cjs',plugins:[{
     name:'crm-database-test',setup(build){
       build.onResolve({filter:/^(?:@\/lib\/supabase\/server|\.\/server)$/},()=>({path:'server',namespace:'crm-test'}));
@@ -33,6 +33,13 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
     if(globalThis.__crmRoute.assignmentError)return Response.json({code:globalThis.__crmRoute.assignmentError},{status:400});
     assert.deepEqual(Object.keys(JSON.parse(init.body)).sort(),['client_id','expected_owner_id','expected_updated_at','new_owner_id']);
     return Response.json({client_id:id,owner_id:userId});
+  }
+  if(url.pathname.endsWith('/crm_chat_files')){
+    assert.equal(url.searchParams.get('message_id'),'eq.12345678901234567890');
+    return Response.json(globalThis.__crmRoute.foreign?null:{object_key:'example.pdf',thumb_key:'thumb.webp',filename:'Documento.pdf'});
+  }
+  if(url.pathname.includes('/object/crm-archivos/')){
+    return new Response(url.pathname.endsWith('thumb.webp')?'preview':'original');
   }
   if(url.pathname.endsWith('/crm_voice_clips')){
     assert.equal(url.searchParams.get('message_id'),'eq.12345678901234567890');
@@ -83,17 +90,32 @@ globalThis.__crmRoute={db,userId};
 {
   const inbox=require('../.sites-runtime/inbox-route-test.cjs'),voice=require('../.sites-runtime/voice-route-test.cjs');
   const chat=()=>inbox.GET(new Request('https://crm.test/api/crm/conversations?client='+id));
+  const files=require('../.sites-runtime/files-route-test.cjs');
+  const attachment=(query='')=>files.GET(new Request('https://crm.test/api/crm/conversations/file?message=12345678901234567890'+query));
   const clip=(range)=>voice.GET(new Request('https://crm.test/api/crm/conversations/audio?message=12345678901234567890',{headers:range?{range}:{}}));
   globalThis.__crmRoute.denied=true;
+  assert.equal((await attachment()).status,401);
   assert.equal((await clip()).status,401);
   assert.equal((await chat()).status,401);
   globalThis.__crmRoute.denied=false;
   globalThis.__crmRoute.foreign=true;
   assert.equal((await chat()).status,404);
+  assert.equal((await attachment()).status,404);
+  assert.ok(!requests.some(r=>r.url.pathname.includes('crm-archivos/')));
   assert.equal((await clip()).status,404);
   globalThis.__crmRoute.foreign=false;
   assert.deepEqual(await (await chat()).json(),[{body:'Demo'}]);
   assert.deepEqual(await (await inbox.GET(new Request('https://crm.test/api/crm/conversations'))).json(),[{client_id:id}]);
+  const original=await attachment();
+  assert.equal(original.status,200);
+  assert.match(original.headers.get('cache-control'),/no-store/);
+  assert.match(original.headers.get('content-disposition'),/^inline/);
+  assert.equal(original.headers.get('content-type'),'application/pdf');
+  assert.equal(await original.text(),'original');
+  const preview=await attachment('&thumb=1');
+  assert.equal(preview.headers.get('content-type'),'image/webp');
+  assert.equal(await preview.text(),'preview');
+  assert.match((await attachment('&download=1')).headers.get('content-disposition'),/^attachment/);
   const whole=await clip();
   assert.equal(whole.status,200);
   assert.match(whole.headers.get('cache-control'),/no-store/);

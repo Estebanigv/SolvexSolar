@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import {createHmac,createHash} from 'node:crypto';
-import {verifyMeta,incoming,voice} from '../lib/whatsapp-incoming';
+import {verifyMeta,incoming,voice,downloadMedia} from '../lib/whatsapp-incoming';
 import {GET,POST} from '../app/api/whatsapp/webhook/route';
 const text={id:'wamid.1',from:'56900000000',type:'text',timestamp:'1797553920',text:{body:'Consulta'},referral:{source_type:'ad',source_id:'888',headline:'Solar'}};
 const value={metadata:{phone_number_id:'123'},messaging_product:'whatsapp',messages:[text,{...text,id:'wamid.2',type:'audio',text:undefined,referral:undefined,audio:{id:'321'}}]};
 const payload={object:'whatsapp_business_account',entry:[{id:'456',changes:[{field:'messages',value}]}]};
+const photo={...text,type:'image',text:undefined,image:{id:'751',mime_type:'image/jpeg',caption:'Te envío una foto'}};
+const doc={...text,type:'document',text:undefined,document:{id:'759',mime_type:'application/pdf',filename:'Solvex.pdf'}};
+const attachments=incoming({...payload,entry:[{id:'456',changes:[{field:'messages',value:{...value,messages:[photo,doc]}}]}]},'456','123');
+assert.equal(attachments[0].file?.id,'751');
+assert.equal(attachments[1].body,'Solvex.pdf');
+assert.equal(attachments[1].attachment,'document');
 const raw=Buffer.from(JSON.stringify(payload));
 const signature='sha256='+createHmac('sha256','test').update(raw).digest('hex');
 assert.ok(verifyMeta(raw,signature,'test'));
@@ -31,6 +37,7 @@ async function test(){
   global.fetch=async input=>String(input).startsWith('https://graph.facebook.com/')?Response.json({url,mime_type:'audio/ogg; codecs=opus',file_size:200,sha256:digest}):new Response(bytes);
   assert.equal((await voice({id:'321'},'123','v1.0','test')).checksum,digest);
   await assert.rejects(()=>voice({id:'321',sha256:'broken'},'123','v1.0','test'));
+  await assert.rejects(()=>downloadMedia({id:'321'},'123','v1.0','test','image'));
   url='https://example.org/';
   await assert.rejects(()=>voice({id:'321'},'123','v1.0','test'));
   console.log('WhatsApp · firmas, línea, anuncio, reintentos, audios y modo desactivado OK');
