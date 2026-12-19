@@ -91,18 +91,21 @@ function Review({item,clients,source,done,close,withChat}:{withChat:boolean;item
 }
 
 export function CrmIntake({reviewer,allClients,entries,pending,source,onOpen,refresh}:Props){
+ const observing=(r:Intake)=>!!reviewer&&r.chat_observer_id===reviewer&&!!r.chat_review_by&&!r.client_id&&!r.resolution;
+ const observed=pending.filter(observing).length;
+ const own=pending.length-observed;
  const webCount=pending.filter(fromWebsite).length;
  const waCount=pending.filter(r=>r.id.startsWith('SVX-WA-')).length;
- const [scope,setScope]=useState(webCount?'web':waCount?'whatsapp':pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
+ const [scope,setScope]=useState(webCount?'web':waCount?'whatsapp':own?'review':observed?'observed':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
  const [review,setReview]=useState<Intake|null>(null),[message,setMessage]=useState('');
  const withChat=(r:Intake)=>!!reviewer&&r.chat_review_by===reviewer&&!r.client_id&&!r.resolution;
  const histories=pending.filter(withChat).length;
  const selected=pending.find(r=>r.id===review?.id);
  const rows=intakeRows(entries,pending);
- const tabs:[string,string,number][]=[['web','Web por asignar',webCount],...(waCount||scope==='whatsapp'?[['whatsapp','WhatsApp por asignar',waCount] as [string,string,number]]:[]),['review','Mi revisión',pending.length-webCount-waCount],...(histories||scope==='history'?[['history','Con historial',histories] as [string,string,number]]:[]),['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
+ const tabs:[string,string,number][]=[['web','Web por asignar',webCount],...(waCount||scope==='whatsapp'?[['whatsapp','WhatsApp por asignar',waCount] as [string,string,number]]:[]),['review','Mi revisión',own-webCount-waCount],...(observed||scope==='observed'?[['observed','Revisión de Daniel',observed] as [string,string,number]]:[]),...(histories||scope==='history'?[['history','Con historial',histories] as [string,string,number]]:[]),['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
  function chooseTab(id:string){setScope(id);setStep('');setQuery('');setIntent('');setChannel('');setMessage('')}
  const inScope=rows.filter(({item:r})=>
-  (scope==='all'||(scope==='history'?withChat(r):scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')&&r.id.startsWith('SVX-WA-')===(scope==='whatsapp')))&&
+  (scope==='all'||(scope==='observed'?observing(r):scope==='history'?withChat(r):scope==='linked'?!!r.resolution:!observing(r)&&!r.resolution&&fromWebsite(r)===(scope==='web')&&r.id.startsWith('SVX-WA-')===(scope==='whatsapp')))&&
   (!intent||investment(r)===intent)&&(!channel||r.solar.channel===channel)&&intakeSearch(r,query));
  const filtered=inScope.filter(({item})=>!step||original(item)===step);
  const stages=[...new Set([...sourceStages,...inScope.map(({item})=>original(item))])].map(name=>({name,count:inScope.filter(({item})=>original(item)===name).length})).filter(s=>s.count);
@@ -110,10 +113,10 @@ export function CrmIntake({reviewer,allClients,entries,pending,source,onOpen,ref
  const clients=[...new Map(allClients.map(c=>[c.id,c])).values()];
  const totals=filtered.map(r=>r.item);
  return <div className="solar-panel">
-  <div className="solar-heading"><div><h3>Captación solar</h3><p>Revisa cada solicitud antes de vincularla o asignarla al equipo.</p></div>
+  <div className="solar-heading"><div><h3>Captación solar</h3><p>{scope==='observed'?'Consulta los casos pendientes de Daniel.':'Revisa cada solicitud antes de vincularla o asignarla al equipo.'}</p></div>
    <div className="intake-tabs" role="group" aria-label="Bandejas de captación">{tabs.map(([id,label,n])=><button key={id} aria-pressed={scope===id} onClick={()=>chooseTab(id)}>{label} <strong>{n}</strong></button>)}</div></div>
   {message&&<p role="status">{message}</p>}
-  {scope==='history'?<div className="site-summary"><MessagesSquare size={18}/> Abre un caso para revisar sus mensajes y archivos antes de decidir.</div>:scope==='web'?<div className="site-summary">
+  {scope==='observed'?<div className="site-summary"><MessagesSquare size={18}/> Solo lectura. Daniel conserva la asignación y decide cómo resolver cada caso.</div>:scope==='history'?<div className="site-summary"><MessagesSquare size={18}/> Abre un caso para revisar sus mensajes y archivos antes de decidir.</div>:scope==='web'?<div className="site-summary">
    <strong>{webCount===0?'Sin solicitudes web pendientes':webCount===1?'1 solicitud web pendiente':webCount+' solicitudes web pendientes'}</strong>
    <span>{pending.filter(r=>fromWebsite(r)&&r.reason==='match').length} con posibles coincidencias</span>
    <span>{pending.filter(r=>fromWebsite(r)&&r.solar.attachments).length} con boletas en el correo</span>
@@ -138,11 +141,20 @@ export function CrmIntake({reviewer,allClients,entries,pending,source,onOpen,ref
    {filtered.map(({item:r,entry})=><button key={r.id} onClick={()=>entry?onOpen(entry):setReview(r)}>
     <span><b>{r.customer.name==='User'?'Sin nombre':r.customer.name}</b><small>{r.customer.commune||r.customer.phone} · {contactSources[r.solar.channel]}</small></span>
     <span>{fromWebsite(r)?quoteTimestamp(r.received_at):original(r)}<small>{fromWebsite(r)?r.id+' · ':''}{r.solar.spend||'Gasto sin informar'}</small></span>
-    <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:withChat(r)?<span className="review-chat-label"><MessagesSquare size={14}/> Ver historial</span>:fromWebsite(r)?r.solar.service||r.solar.site:'Revisar caso'}</small></span><ChevronRight size={16}/>
+    <span><b>{entry?crmStages[entry.stage]:observing(r)?'En revisión por Daniel':r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:withChat(r)||observing(r)?<span className="review-chat-label"><MessagesSquare size={14}/> Ver historial</span>:fromWebsite(r)?r.solar.service||r.solar.site:'Revisar caso'}</small></span><ChevronRight size={16}/>
    </button>)}
    {!filtered.length&&<p className="crm-empty">{query||step||intent||channel?'Sin coincidencias con los filtros actuales.':scope==='web'?'Las nuevas solicitudes del sitio aparecerán aquí para su revisión.':'No hay contactos en esta selección.'}</p>}
    </div>
   </div>
-  {selected&&<Review key={selected.id} item={selected} withChat={withChat(selected)} clients={clients} source={source} close={()=>setReview(null)} done={()=>{setReview(null);setStep('');setMessage('Caso resuelto.');void refresh().then(ok=>{if(!ok)setMessage('Caso resuelto. Actualiza el CRM para ver los cambios.')})}}/>}
+  {selected&&observing(selected)&&<Dialog open onOpenChange={open=>{if(!open)setReview(null)}}>
+   <DialogContent className="crm-dialog solar-review" data-history="true">
+    <DialogHeader><DialogTitle>{selected.customer.name==='User'?'Contacto sin nombre':selected.customer.name}</DialogTitle>
+     <DialogDescription>Revisión de Daniel · Solo lectura</DialogDescription>
+    </DialogHeader>
+    <ReviewConversation key={selected.id} item={selected} archive={!!source.archive}/>
+    <div className="review-decision"><SolarInfo item={selected}/></div>
+   </DialogContent>
+  </Dialog>}
+  {selected&&!observing(selected)&&<Review key={selected.id} item={selected} withChat={withChat(selected)} clients={clients} source={source} close={()=>setReview(null)} done={()=>{setReview(null);setStep('');setMessage('Caso resuelto.');void refresh().then(ok=>{if(!ok)setMessage('Caso resuelto. Actualiza el CRM para ver los cambios.')})}}/>}
  </div>
 }

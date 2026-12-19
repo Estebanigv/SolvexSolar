@@ -14,12 +14,16 @@ export function GET(request:Request){
       if(client!==null)throw new AccessError('Elige una sola conversación.',400);
       if(profile.role!=='admin')throw new AccessError('Revisión no disponible.',404);
       z.string().regex(/^[a-zA-Z0-9]{20}$/).parse(review);
-      const {data,error}=await db.from('crm_messages')
+      let query=db.from('crm_messages')
         .select('id,sent_at,body,outgoing,attachment,has_audio,channel,ad_ref,file:crm_chat_files(filename,size_bytes,matched_by),crm_intake!inner(id)')
         .eq('intake_id',review).eq('channel','launchpro')
-        .eq('crm_intake.reviewer_id',user.id).eq('crm_intake.chat_review_by',user.id)
         .is('crm_intake.resolution',null).is('crm_intake.client_id',null)
         .order('sent_at').order('position').order('id').range(offset,offset+199);
+      // RLS also checks that the original reviewer is still responsible for the case.
+      query=canViewAll
+        ?query.or(`and(reviewer_id.eq.${user.id},chat_review_by.eq.${user.id}),chat_observer_id.eq.${user.id}`,{referencedTable:'crm_intake'})
+        :query.eq('crm_intake.reviewer_id',user.id).eq('crm_intake.chat_review_by',user.id);
+      const {data,error}=await query;
       if(error)databaseError(error);
       if(!offset&&!data?.length)throw new AccessError('Revisión no disponible.',404);
       return Response.json(data,{headers:privateHeaders});

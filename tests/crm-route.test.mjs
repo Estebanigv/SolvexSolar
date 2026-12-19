@@ -49,8 +49,12 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
   if(url.pathname.endsWith('/crm_messages')){
     if(url.searchParams.has('intake_id')){
       assert.equal(url.searchParams.get('intake_id'),'eq.12345678901234567890');
-      assert.equal(url.searchParams.get('crm_intake.reviewer_id'),'eq.'+userId);
-      assert.equal(url.searchParams.get('crm_intake.chat_review_by'),'eq.'+userId);
+      if(globalThis.__crmRoute.supervisor){
+        assert.equal(url.searchParams.get('crm_intake.or'),`(and(reviewer_id.eq.${userId},chat_review_by.eq.${userId}),chat_observer_id.eq.${userId})`);
+      }else{
+        assert.equal(url.searchParams.get('crm_intake.reviewer_id'),'eq.'+userId);
+        assert.equal(url.searchParams.get('crm_intake.chat_review_by'),'eq.'+userId);
+      }
       assert.equal(url.searchParams.get('crm_intake.resolution'),'is.null');
       assert.equal(url.searchParams.get('crm_intake.client_id'),'is.null');
       assert.equal(url.searchParams.get('channel'),'eq.launchpro');
@@ -125,6 +129,12 @@ globalThis.__crmRoute={db,userId};
   const pending=await review();
   assert.match(pending.headers.get('cache-control'),/no-store/);
   assert.deepEqual(await pending.json(),[{body:'Solo lectura'}]);
+  globalThis.__crmRoute.supervisor=true;
+  assert.equal((await review()).status,200);
+  globalThis.__crmRoute.foreign=true;
+  assert.equal((await review()).status,404);
+  globalThis.__crmRoute.foreign=false;
+  delete globalThis.__crmRoute.supervisor;
   delete globalThis.__crmRoute.role;
   const original=await attachment();
   assert.equal(original.status,200);

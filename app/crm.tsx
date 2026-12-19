@@ -95,6 +95,8 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [selected,setSelected]=useState<CrmEntry|null>(null),[creating,setCreating]=useState(false),[busy,setBusy]=useState(false),[dragId,setDragId]=useState<string|null>(null);
   const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await dataSource.load();setEntries(result.entries);setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);setCurrentUserId(result.currentUserId??'');return true}catch(e){setError((e as Error).message);return false}finally{setLoading(false)}},[dataSource]);
   const waitingWeb=pendingIntake.filter(fromWebsite).length;
+  const observed=pendingIntake.filter(r=>r.chat_observer_id===currentUserId).length;
+  const pendingLabel=observed===pendingIntake.length?observed+' de Daniel':pendingIntake.length+' por revisar';
   useEffect(()=>{
     if(!visible||dataSource!==source||!canTrashLeads||!currentUserId||loading||busy)return;
     const controller=new AbortController();
@@ -108,8 +110,8 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
         if(!page.items){toast.info('Actualiza el CRM para ver la bandeja completa.');return}
         if(page.items.some(r=>r.id.startsWith('SVX-WA-')&&!pendingIntake.some(p=>p.id===r.id)))toast.info('Nuevo WhatsApp en Captación solar.');
         if(page.items.some(r=>fromWebsite(r)&&!pendingIntake.some(p=>p.id===r.id)))toast.info('Nueva solicitud en Captación solar.');
-        const ids=new Map(pendingIntake.map(r=>[r.id,r.chat_review_by]));
-        if(ids.size!==page.items.length||page.items.some(r=>!ids.has(r.id)||ids.get(r.id)!==r.chat_review_by))setPendingIntake(page.items);
+        const ids=new Map(pendingIntake.map(r=>[r.id,r]));
+        if(ids.size!==page.items.length||page.items.some(r=>!ids.has(r.id)||ids.get(r.id)?.chat_review_by!==r.chat_review_by||ids.get(r.id)?.chat_observer_id!==r.chat_observer_id))setPendingIntake(page.items);
       }catch{if(!controller.signal.aborted)toast.warning('No se pudo actualizar la bandeja. Volveremos a intentarlo.',{id:'crm-inbox'})}
       finally{refreshing=false}
     }
@@ -196,9 +198,9 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       <select aria-label="Sección del CRM" value={area} onChange={event=>switchArea(event.target.value as Area)}>
         {sections.map(([id,label])=><option key={id} value={id}>{label}{id==='contacts'?' ('+clients.length+')':''}</option>)}
       </select>
-      {pendingIntake.length>0&&area!=='intake'&&<button onClick={()=>switchArea('intake')}>{pendingIntake.length} por revisar</button>}
+      {pendingIntake.length>0&&area!=='intake'&&<button onClick={()=>switchArea('intake')}>{pendingLabel}</button>}
     </div>
-    <nav className="crm-area-nav" aria-label="Secciones del CRM">{sections.map(([id,label])=><button key={id} aria-current={area===id?'page':undefined} onClick={()=>switchArea(id)}>{label}{id==='intake'&&pendingIntake.length>0&&<span>{pendingIntake.length} por revisar</span>}{id==='contacts'&&<span>{clients.length}</span>}</button>)}</nav>
+    <nav className="crm-area-nav" aria-label="Secciones del CRM">{sections.map(([id,label])=><button key={id} aria-current={area===id?'page':undefined} onClick={()=>switchArea(id)}>{label}{id==='intake'&&pendingIntake.length>0&&<span>{pendingLabel}</span>}{id==='contacts'&&<span>{clients.length}</span>}</button>)}</nav>
     {waitingWeb>0&&area!=='intake'&&<button className="web-inbox-alert" onClick={()=>switchArea('intake')}><strong>{waitingWeb===1?'1 solicitud web pendiente':waitingWeb+' solicitudes web pendientes'}</strong><span>Revisar y asignar <ArrowUpRight size={16}/></span></button>}
     {error&&<div className="crm-feedback crm-error" role="alert">{error}<Button variant="outline" disabled={loading} onClick={()=>void load()}>Actualizar</Button></div>}
     {notice&&<p className="crm-feedback" role="status">{notice}</p>}

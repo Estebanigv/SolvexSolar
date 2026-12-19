@@ -13,8 +13,8 @@ export async function GET(request:Request){return protectedApi(async()=>{
   return Response.json(data??[],{headers:privateHeaders});
  }
  const {data,error}=await db.from('crm_intake')
-  .select('id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage,chat_review_by')
-  .eq('reviewer_id',user.id).is('resolution',null).order('received_at',{ascending:false}).limit(501);
+  .select('id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage,chat_review_by,chat_observer_id')
+  .or(`reviewer_id.eq.${user.id},chat_observer_id.eq.${user.id}`).is('resolution',null).is('client_id',null).order('received_at',{ascending:false}).limit(501);
  if(error)databaseError(error);
  return Response.json({reviewer:user.id,items:data&&data.length<=500?data:null},{headers:privateHeaders});
 })}
