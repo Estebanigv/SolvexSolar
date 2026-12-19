@@ -2,9 +2,11 @@
 
 import {useEffect,useRef,useState} from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
+import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {LoaderCircle,FileText,Download,ArrowLeft,ArrowUpRight,AudioLines,Inbox,MessageCircle,Search} from 'lucide-react';
 import {crmStages,type CrmEntry} from '@/lib/crm';
-import {channelOf} from '@/lib/crm-intake';
+import {channelOf,type Intake} from '@/lib/crm-intake';
 import {contactSources} from '@/lib/crm-work';
 import {whatsappNumber,whatsappUrl} from '@/lib/document-share';
 import {clientRef} from '@/lib/crm-pipeline';
@@ -21,11 +23,11 @@ const shortFormat=format({day:'numeric',month:'short'});
 const day=(date:string)=>dayFormat.format(new Date(date));
 const clean=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
-async function readAll<T,>(client:string,signal:AbortSignal){
+async function readAll<T,>(client:string,signal:AbortSignal,review:boolean){
   const items:T[]=[];
   for(;;){
     const params=new URLSearchParams({offset:String(items.length)});
-    if(client)params.set('client',client);
+    if(client)params.set(review?'review':'client',client);
     const response=await fetch('/api/crm/conversations?'+params,{cache:'no-store',signal});
     if(!response.ok)throw Error();
     const page:T[]=await response.json();
@@ -33,7 +35,7 @@ async function readAll<T,>(client:string,signal:AbortSignal){
     if(page.length<200)return items;
   }
 }
-function useArchive<T>(client:string,enabled:boolean){
+function useArchive<T>(client:string,enabled:boolean,review=false){
   const [state,setState]=useState<{items?:T[];error?:boolean}>({});
   const [attempt,retry]=useState(0);
   useEffect(()=>{
@@ -43,20 +45,42 @@ function useArchive<T>(client:string,enabled:boolean){
     function refresh(){
       if(busy||controller.signal.aborted)return;
       busy=true;
-      readAll<T>(client,controller.signal).then(items=>{
+      readAll<T>(client,controller.signal,review).then(items=>{
         if(!controller.signal.aborted)setState(prev=>JSON.stringify(prev.items)===JSON.stringify(items)?prev:{items});
     }).catch(()=>{if(!controller.signal.aborted)setState({error:true})}).finally(()=>{busy=false});
     }
     refresh();
     const timer=setInterval(()=>{if(!document.hidden)refresh()},45000);
     return ()=>{clearInterval(timer);controller.abort()};
-  },[client,enabled,attempt]);
+  },[client,enabled,attempt,review]);
   return {...state,again:()=>{setState({});retry(n=>n+1)}};
 }
 function Loading({error,again}:{error?:boolean;again:()=>void}){
   return <div className="svx-blank" role="status">{error?<><strong>No se pudo abrir el historial.</strong><button onClick={again}>Volver a intentar</button></>:<span className="svx-loading"><LoaderCircle size={20} className="svx-spin"/> Cargando conversaciones…</span>}</div>;
 }
+const PdfPreview=dynamic(()=>import('./bill-pdf-preview'),{ssr:false,loading:()=> <p role="status">Cargando visor…</p>});
+function FilePreview({url,name,photo}:{url:string;name:string;photo:boolean}){
+  const [pdf,setPdf]=useState<File>();
+  const [failed,setFailed]=useState(false);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    if(photo)return;
+    const controller=new AbortController();
+    fetch(url,{cache:'no-store',signal:controller.signal}).then(async response=>{
+      if(!response.ok||response.headers.get('content-type')!=='application/pdf')throw Error();
+      const blob=await response.blob();
+      if(!controller.signal.aborted)setPdf(new File([blob],name,{type:blob.type}));
+    }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});
+    return ()=>controller.abort();
+  },[url,name,photo]);
+  if(failed)return <p role="alert">Archivo no disponible. Vuelve a abrir la conversación.</p>;
+  return <>
+    {!pdf&&!ready&&<span className="svx-loading" role="status"><LoaderCircle className="svx-spin" size={18}/> Cargando archivo…</span>}
+    {photo?<Image unoptimized width={1100} height={850} src={url} alt={name} onLoad={()=>setReady(true)} onError={()=>setFailed(true)}/>:pdf&&<PdfPreview file={pdf} attachment/>}
+  </>;
+}
 function Attachment({message:m}:{message:Message}){
+  const [open,setOpen]=useState(false);
   const [status,setStatus]=useState<'loading'|'ready'|'failed'>('loading');
   const [attempt,setAttempt]=useState(0);
   const file=m.file!;
@@ -64,8 +88,15 @@ function Attachment({message:m}:{message:Message}){
   const kb=file.size_bytes/1024;
   const size=kb<1024?Math.ceil(kb)+' KB':(kb/1024).toFixed(1).replace('.',',')+' MB';
   const isPhoto=m.attachment==='image';
+  const preview=isPhoto||file.filename.toLowerCase().endsWith('.pdf');
+  const show=(e:React.MouseEvent)=>{if(preview&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();setOpen(true)}};
   return <div className="svx-attachment">
-    {isPhoto&&<a href={url} target="_blank" rel="noreferrer" className="svx-photo" aria-label="Abrir imagen original">
+    {open&&<Dialog open onOpenChange={setOpen}><DialogContent className="svx-viewer">
+      <DialogHeader><DialogTitle>{isPhoto?'Foto de WhatsApp':'Documento de WhatsApp'}</DialogTitle><DialogDescription>{file.filename}</DialogDescription></DialogHeader>
+      <FilePreview url={url} name={file.filename} photo={isPhoto}/>
+      <a href={url} target="_blank" rel="noreferrer">Abrir original en otra pestaña <ArrowUpRight size={16}/></a>
+    </DialogContent></Dialog>}
+    {isPhoto&&<a href={url} onClick={show} target="_blank" rel="noreferrer" className="svx-photo" aria-label="Abrir imagen original">
       {status==='loading'&&<span role="status" className="svx-loading"><LoaderCircle className="svx-spin" size={18}/> Cargando foto…</span>}
       {status==='failed'&&<span>Vista previa no disponible</span>}
       <Image key={attempt} unoptimized width={300} height={204} loading="lazy" alt="Imagen de la conversación"
@@ -75,7 +106,7 @@ function Attachment({message:m}:{message:Message}){
     {status==='failed'&&<button onClick={()=>{setStatus('loading');setAttempt(n=>n+1)}}>Reintentar</button>}
     <div className="svx-file-row">
       {!isPhoto&&<FileText size={24} aria-hidden/>}
-      <a target="_blank" rel="noreferrer" href={url}>
+      <a target="_blank" rel="noreferrer" href={url} onClick={show}>
         <strong>{isPhoto?'Ver original':file.filename}</strong>
         <span>{file.filename.split('.').pop()?.toUpperCase()} · {size}</span>
       </a>
@@ -100,24 +131,32 @@ function VoicePlayer({message:m}:{message:Message}){
 }
 
 const sample=['Hola, ¿pueden cotizar paneles para mi casa?','¡Hola! Claro. ¿Nos puedes compartir tu consumo mensual de luz?','Sí, tengo la última boleta. ¿Podemos agendar una visita?'];
-function demoMessages(e:CrmEntry){
-  return sample.map((body,i):Message=>({id:String(i),sent_at:new Date(Date.parse(e.updatedAt)-(2-i)*120000).toISOString(),body,outgoing:i===1,attachment:null,has_audio:false}));
+function demoMessages(updatedAt:string){
+  return sample.map((body,i):Message=>({id:String(i),sent_at:new Date(Date.parse(updatedAt)-(2-i)*120000).toISOString(),body,outgoing:i===1,attachment:null,has_audio:false}));
 }
 export function Conversation({entry,archive,onOpen,onBack}:{entry:CrmEntry;archive:boolean;onOpen?:(entry:CrmEntry)=>void;onBack?:()=>void}){
-  const {client}=entry;
-  const {name,phone}=client.details;
-  const {items,error,again}=useArchive<Message>(client.id,archive);
+  return <Thread entry={entry} archive={archive} onOpen={onOpen} onBack={onBack}/>;
+}
+export function ReviewConversation({item,archive}:{item:Intake;archive:boolean}){
+  return <Thread key={item.id} review={item} archive={archive}/>;
+}
+type ThreadProps=({entry:CrmEntry;review?:never}|{entry?:never;review:Intake}) & {
+  archive:boolean;onOpen?:(entry:CrmEntry)=>void;onBack?:()=>void;
+};
+function Thread({entry,review,archive,onOpen,onBack}:ThreadProps){
+  const {name,phone}=entry?entry.client.details:review.customer;
+  const {items,error,again}=useArchive<Message>(entry?entry.client.id:review.id,archive,!!review);
   const [draft,setDraft]=useState('');
   const [query,setQuery]=useState('');
   const [showSearch,setShowSearch]=useState(false);
   const [media,setMedia]=useState('all');
   const scroll=useRef<HTMLDivElement>(null);
-  const data=archive?items:demoMessages(entry);
+  const data=archive?items:demoMessages(entry?entry.updatedAt:review.received_at);
   const messages=data?.filter(row=>(media==='all'||(media==='voice'?row.has_audio:row.attachment===media&&row.file))&&clean(row.body+' '+(row.file?.filename??'')).includes(clean(query.trim())));
   const number=whatsappNumber(phone);
-  const valid=number&&!entry.intake?.some(r=>r.solar.invalidWhatsapp&&r.customer.phone.replace(/\D/g,'').slice(-9)===number.slice(-9));
+  const valid=entry&&number&&!entry.intake?.some(r=>r.solar.invalidWhatsapp&&r.customer.phone.replace(/\D/g,'').slice(-9)===number.slice(-9));
   const href=valid&&archive?whatsappUrl(phone,draft.trim()):null;
-  const campaign=entry.intake?.find(r=>r.solar.campaign)?.solar.campaign;
+  const campaign=entry?.intake?.find(r=>r.solar.campaign)?.solar.campaign;
   const loaded=!!items;
   useEffect(()=>{
     const box=scroll.current;
@@ -126,14 +165,14 @@ export function Conversation({entry,archive,onOpen,onBack}:{entry:CrmEntry;archi
   return <section className="svx-thread" aria-label={'Conversación con '+name}>
     <div className="svx-thread-head">
       {onBack&&<button className="svx-back" aria-label="Volver a conversaciones" onClick={onBack}><ArrowLeft size={18}/></button>}
-      <div><strong>{name}</strong><small>{phone||'Sin teléfono'} · {crmStages[entry.stage]}</small></div>
+      {entry?<div><strong>{name}</strong><small>{phone||'Sin teléfono'} · {crmStages[entry.stage]}</small></div>:<div><strong>{archive?'Historial de WhatsApp':'Conversación de ejemplo'}</strong><small>Solo lectura</small></div>}
       <button aria-label="Buscar en la conversación" aria-pressed={showSearch} onClick={()=>{setQuery('');setShowSearch(!showSearch)}}><Search size={17}/></button>
-      {onOpen&&<button onClick={()=>onOpen(entry)}>Ficha <ArrowUpRight size={15}/></button>}
+      {entry&&onOpen&&<button onClick={()=>onOpen(entry)}>Ficha <ArrowUpRight size={15}/></button>}
     </div>
     {showSearch&&<input type="search" className="svx-find" aria-label="Buscar en los mensajes" placeholder="Buscar en los mensajes" value={query} onChange={e=>setQuery(e.target.value)}/>}
-    <div className="svx-origin">
-      <span>{clientRef(client.crm_number)} · {contactSources[channelOf(entry)]}{campaign?' · '+campaign:''}{client.owner?.full_name?' · '+client.owner.full_name:''}</span>
-    </div>
+    {entry&&<div className="svx-origin">
+      <span>{clientRef(entry.client.crm_number)} · {contactSources[channelOf(entry)]}{campaign?' · '+campaign:''}{entry.client.owner?.full_name?' · '+entry.client.owner.full_name:''}</span>
+    </div>}
     {data?.some(r=>r.file||r.has_audio)&&<div className="svx-media-tabs" role="group" aria-label="Filtrar mensajes">
       {Object.entries({all:'Todo',image:'Fotos',document:'Documentos',voice:'Audios'}).map(([key,label])=>{
         const n=key==='all'?data.length:data.filter(r=>key==='voice'?r.has_audio:r.attachment===key&&r.file).length;
@@ -151,10 +190,10 @@ export function Conversation({entry,archive,onOpen,onBack}:{entry:CrmEntry;archi
         </article>
       </div>)}
     </div>
-    <div className="svx-compose">
+    {entry&&<div className="svx-compose">
       {href&&<div><textarea rows={1} maxLength={1500} aria-label="Preparar respuesta en WhatsApp" placeholder="Preparar respuesta…" value={draft} onChange={e=>setDraft(e.target.value)}/><a href={href} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Abrir WhatsApp</a></div>}
       <small>{!archive?'Demostración con mensajes de ejemplo.':href?data?.some(r=>r.channel==='whatsapp')?'Recepción por WhatsApp. Confirma el envío en la aplicación.':'Historial importado. Confirma el envío en WhatsApp. Los envíos externos no se registran aquí.':'Sin número válido de WhatsApp para responder.'}</small>
-    </div>
+    </div>}
   </section>;
 }
 export function Conversations({entries,archive,onOpen}:{entries:CrmEntry[];archive:boolean;onOpen:(entry:CrmEntry)=>void}){

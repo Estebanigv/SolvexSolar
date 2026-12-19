@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState,useEffect} from 'react';
+import {useRef,useState,useEffect,useMemo} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
 import {contactIndicator} from '@/lib/crm-views';
@@ -46,18 +46,36 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
  const board=useRef<HTMLDivElement>(null);
  const [edges,setEdges]=useState({prev:false,next:false});
  const [chosen,setChosen]=useState('');
+ const [focus,setFocus]=useState('');
+ const [range,setRange]=useState({first:0,last:0});
+ const columns=useMemo(()=>stages.map(([key,label])=>{
+  const rows=entries.filter(e=>e.stage===key);
+  const alerts=rows.filter(e=>attentionReason(e,today));
+  return {key,label,rows,alerts,total:rows.reduce((sum,e)=>sum+(e.amount??0),0)};
+ }),[entries,stages,today]);
+ const max=Math.max(1,...columns.map(c=>c.rows.length));
  const mobile=stages.some(([key])=>key===chosen)?chosen:stages.find(([key])=>entries.some(e=>e.stage===key))?.[0]??stages[0]?.[0];
  const index=stages.findIndex(([key])=>key===mobile);
  useEffect(()=>{
   const el=board.current;if(!el)return;
   const track=()=>{
    const prev=el.scrollLeft>2,next=el.scrollLeft+el.clientWidth<el.scrollWidth-2;
+   const bounds=el.getBoundingClientRect();
+   const visible=Array.from(el.children).map(child=>child.getBoundingClientRect()).map(r=>r.left+r.width/2>bounds.left&&r.left+r.width/2<bounds.right);
+   const first=visible.indexOf(true),last=visible.lastIndexOf(true);
+   setRange(old=>old.first===first&&old.last===last?old:{first,last});
    setEdges(old=>old.prev===prev&&old.next===next?old:{prev,next});
   };
   const resize=new ResizeObserver(track);resize.observe(el);
   el.addEventListener('scroll',track);track();
   return ()=>{resize.disconnect();el.removeEventListener('scroll',track)};
  },[stages.length]);
+ function jump(i:number){
+  const el=board.current,child=el?.children[i];
+  if(!el||!child)return;
+  const left=child.getBoundingClientRect().left-el.children[0].getBoundingClientRect().left;
+  el.scrollTo({left,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
  function shift(dir:number){
   const el=board.current;if(!el)return;
   const width=el.children[0]?.getBoundingClientRect().width??260;
@@ -66,30 +84,45 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
  return <>
   <div className="deal-rail">
    <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} en {stages.length} {stages.length===1?'etapa':'etapas'}</span>
+   {columns.length>1&&<div className="stage-map" role="group" aria-label="Navegar por volumen de oportunidades">
+    {columns.map(({key,label,rows,alerts},i)=>{
+     const hint=label+' · '+rows.length+(rows.length===1?' oportunidad':' oportunidades')+' · '+alerts.length+' en alerta';
+     return <button key={key} aria-label={hint} data-hint={hint} data-visible={range.first<=i&&i<=range.last} onClick={()=>jump(i)}>
+      <span style={{height:Math.max(3,Math.round(22*rows.length/max))}}/>
+     </button>;
+    })}
+   </div>}
    <div className="rail-desktop">
-    <select aria-label="Ir a etapa" value="" onChange={e=>{
-     const el=board.current,child=el?.children[Number(e.target.value)] as HTMLElement|undefined;
-     if(el&&child)el.scrollLeft+=child.getBoundingClientRect().left-el.getBoundingClientRect().left-18;
-    }}><option disabled value="">Ir a etapa</option>{stages.map(([key,label],i)=><option key={key} value={i}>{label} ({entries.filter(e=>e.stage===key).length})</option>)}</select>
+    <select aria-label="Ir a etapa" value="" onChange={e=>jump(Number(e.target.value))}><option disabled value="">Ir a etapa</option>{columns.map(({key,label,rows},i)=><option key={key} value={i}>{label} ({rows.length})</option>)}</select>
     <button disabled={!edges.prev} aria-label="Etapas anteriores" onClick={()=>shift(-1)}><ChevronLeft size={17}/></button>
     <button disabled={!edges.next} aria-label="Etapas siguientes" onClick={()=>shift(1)}><ChevronRight size={17}/></button>
    </div>
    <div className="rail-mobile">
     <button disabled={index<=0} aria-label="Etapa anterior" onClick={()=>setChosen(stages[index-1][0])}><ChevronLeft size={18}/></button>
-    <select aria-label="Etapa comercial" value={mobile} onChange={e=>setChosen(e.target.value)}>{stages.map(([key,label])=><option key={key} value={key}>{label} ({entries.filter(e=>e.stage===key).length})</option>)}</select>
+    <select aria-label="Etapa comercial" value={mobile} onChange={e=>setChosen(e.target.value)}>{columns.map(({key,label,rows})=><option key={key} value={key}>{label} ({rows.length})</option>)}</select>
     <button disabled={index>=stages.length-1} aria-label="Etapa siguiente" onClick={()=>setChosen(stages[index+1][0])}><ChevronRight size={18}/></button>
    </div>
   </div>
   <div ref={board} className="crm-board" aria-label="Etapas comerciales" tabIndex={0}>
-   {stages.map(([key,label])=>{
-    const stage=key as CrmStage,rows=entries.filter(e=>e.stage===stage),total=rows.reduce((sum,e)=>sum+(e.amount??0),0);
+   {columns.map(({key,label,rows,alerts,total})=>{
+    const stage=key as CrmStage;
+    const focused=focus===stage&&alerts.length>0;
+    const shown=focused?alerts:rows;
     return <section key={stage} className="crm-column" data-mobile-active={stage===mobile} data-stage={stage}
      onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();drop(stage,e.dataTransfer.getData('text/plain'))}}>
-     <header><div><i/><h3>{label}</h3><span>{rows.length}</span></div><p>{total?money(total):rows.some(e=>e.kind==='lead')?'Por cotizar':'Sin monto'}</p></header>
-     <div className="crm-column-body">{rows.map(entry=>{
+     <header>
+      <div><i/><h3>{label}</h3><span>{rows.length}</span></div>
+      <div className="stage-stats">
+       <p title="Monto total de la etapa">{total?money(total):rows.some(e=>e.kind==='lead')?'Por cotizar':'Sin monto'}</p>
+       {alerts.length>0&&<button aria-pressed={focused} aria-label={(focused?'Mostrar todas las oportunidades de ':'Ver solo las que requieren atención en ')+label} onClick={()=>setFocus(focused?'':stage)}>
+        <TriangleAlert size={13}/>{focused?'Ver todas':alerts.length+' en alerta'}
+       </button>}
+      </div>
+     </header>
+     <div className="crm-column-body" tabIndex={rows.length>2?0:undefined} aria-label={label}>{shown.map(entry=>{
       const contact=entry.client.details,solar=entry.intake?.[0],ref=entry.folio||clientRef(entry.client.crm_number)||'Lead';
       const source=channelOf(entry);
-      return <article key={entry.id} className="deal">
+      return <article key={entry.id} className="deal" data-overdue={!!entry.nextContact&&entry.nextContact<today&&!!attentionReason(entry,today)}>
        <button className="deal-body" draggable={!busy} disabled={busy} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',entry.id);start(entry)}} onDragEnd={()=>start(null)} onClick={()=>select(entry)}>
         <span className="deal-meta">{ref}<DealAge entry={entry} today={today}/></span>
         <strong className="deal-name">{contact.name}</strong>

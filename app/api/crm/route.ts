@@ -35,7 +35,7 @@ export async function GET(){return protectedApi(async()=>{
     read<CrmLead>('crm_leads','client_id,status,stage_since,next_contact,expected_close,lost_reason,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<ContactProfile>('crm_contact_profiles','client_id,source,tags,priority,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<WorkPlan>('crm_logistics','opportunity_id,client_id,kind,approval,approved_on,origin,destination,drive_minutes,planned_on,installed_on,updated_at,client:clients!inner(owner_id,deleted_at)'),
-    read<Intake>('crm_intake','id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage'),
+    read<Intake>('crm_intake','id,opportunity_id,client_id,reason,resolution,received_at,customer,solar,initial_stage,chat_review_by'),
   ]);
   const projectIds=[...new Set(quotes.filter(q=>!q.is_test).map(q=>q.project_id))];
   const followups:(Followup&{project_id:string})[]=[];

@@ -213,3 +213,66 @@
  .intake-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
  .intake-tabs button{padding:6px;font-size:12px}
 }
+
+/* The reviewer can consult the archive without leaving the decision form. */
+.review-chat-label{display:inline-flex;align-items:center;gap:5px;color:#12664f;font-weight:700}
+.solar-review[data-history=true]{width:min(1090px,96vw);max-width:none;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);grid-template-rows:auto minmax(0,1fr);height:min(88dvh,860px);overflow:hidden;padding:22px;gap:18px}
+.solar-review[data-history=true]>[data-slot=dialog-header]{grid-column:1/-1;padding-right:26px;text-align:left;overflow-wrap:anywhere}
+.solar-review .review-decision{min-width:0}
+.solar-review[data-history=true] .review-decision{overflow:auto;scrollbar-width:thin;padding:4px 10px 5px 5px}
+.solar-review .svx-thread{border:1px solid #d2e2e2;border-radius:12px}
+.solar-review .svx-thread-head{padding:10px 14px}
+.solar-review .svx-log{padding-inline:12px}
+.solar-review .svx-bubble p{font-size:14px;color:#163e49}
+.solar-review .crm-form h3{font-size:16px;font-weight:750}
+.solar-review .review-decision label{min-width:0}
+.solar-review .svx-bubble audio{max-width:100%}
+@media(max-width:800px){
+ .solar-review[data-history=true]{display:block;overflow:auto;padding:16px;width:95vw;height:auto;max-height:94dvh}
+ .solar-review[data-history=true] .review-decision{padding:18px 2px 4px;overflow:visible}
+ .solar-review .svx-thread{height:clamp(350px,61dvh,580px);margin-top:12px}
+ .solar-review .svx-media-tabs{flex-wrap:wrap}
+ .solar-review .svx-thread-head{padding:7px 10px}
+ .solar-review .crm-actions{flex-wrap:wrap}
+}
+
+/* The bars show relative volume. Dark bars track the columns in view. */
+.crm-sales .deal-rail{background:#f4f8f8;padding-block:10px;gap:16px}
+.stage-map{position:relative;display:flex;align-items:end;justify-content:center;gap:4px;min-width:0;flex:1;max-width:420px}
+.stage-map button:is(:hover,:focus-visible)::before{content:attr(data-hint);position:absolute;z-index:2;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:white;padding:6px 12px;border-radius:6px;pointer-events:none}
+.stage-map button{display:flex;align-items:end;min-width:0;max-width:28px;flex:1;padding:0 0 4px;border:0;background:transparent;border-radius:4px}
+.stage-map button span{width:100%;background:#b5cbd0;border-radius:4px 4px 2px 2px}
+.stage-map button[data-visible=true] span{background:#167760}
+.stage-map button:hover span{background:#0a3743}
+.crm-sales .crm-board{background:#f4f8f8;padding:0 var(--gutter) 18px;scroll-padding:var(--gutter);gap:14px}
+.crm-sales .crm-column{border-radius:12px;background:#e9f0f1;overflow:hidden;padding:0;display:flex;flex-direction:column;max-height:clamp(405px,68dvh,940px)}
+.crm-sales .crm-column>header{display:grid;gap:4px;padding:12px;border-top:3px solid var(--stage-color);background:color-mix(in srgb,var(--stage-color) 7%,white)}
+.crm-sales .crm-column>header div{gap:8px}
+.crm-sales .crm-column>header i{display:none}
+.crm-sales .crm-column>header h3{font-size:15px;font-weight:750;line-height:1.35;letter-spacing:-.02em}
+.crm-sales .crm-column>header span{margin-left:auto;background:white;border:1px solid #d7e5e6;border-radius:8px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.crm-sales .crm-column>header p{margin:0;padding:0;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.crm-sales .stage-stats{justify-content:space-between;min-height:30px;flex-wrap:wrap}
+.stage-stats button{display:inline-flex;gap:4px;align-items:center;padding:5px 7px;background:#fff1dc;color:#874010;border-radius:7px;font-size:12px;font-weight:700}
+.stage-stats button:hover,.stage-stats button[aria-pressed=true]{background:#8c451d;color:white}
+.crm-sales .crm-column-body{display:flex;flex-direction:column;padding:8px;gap:9px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#aac5c6 transparent}
+.crm-sales .deal{flex:none;border-color:#d5e2e5;border-radius:9px;box-shadow:0 1px 2px #09334108}
+.crm-sales .deal:is(:hover,:focus-within){border-color:#6eab99;box-shadow:0 2px 6px #134a4412}
+.crm-sales .deal-body{padding:12px;cursor:grab}
+.crm-sales .deal-body:active{cursor:grabbing}
+.crm-sales .deal-name{font-size:16px;color:#103744}
+.crm-sales .deal-meta{font-size:11px;display:flex;justify-content:space-between;flex-wrap:wrap}
+.crm-sales .deal[data-overdue=true] .deal-next{color:#9f3031;background:#fff0ed}
+.crm-sales .deal footer .crm-owner-badge{flex-basis:44px}
+@container cartera (max-width:950px){.stage-map{display:none}}
+@media(max-width:700px){
+ .crm-sales .crm-column{display:none;max-height:none}
+ .crm-sales .crm-column[data-mobile-active=true]{display:flex}
+ .crm-sales .crm-column>header{padding:6px 10px}
+ .crm-sales .crm-column>header>div:first-child{display:none}
+ .crm-sales .crm-column-body{overflow:visible}
+ .crm-sales .deal-rail{padding-inline:var(--gutter)}
+ .rail-mobile select{height:44px}
+ .stage-stats button{min-height:36px}
+ .crm-sales .deal-body{cursor:pointer}
+}

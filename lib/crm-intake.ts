@@ -3,6 +3,7 @@ import type {CrmEntry,CrmLead,CrmClient} from './crm';
 import type {ContactProfile} from './crm-work';
 
 export type Intake={
+ chat_review_by?:string|null;
  id:string; opportunity_id:string|null; client_id:string|null; reason:'unassigned'|'match'|null;
  resolution:'linked'|'created'|null; received_at:string; initial_stage:CrmLead['status'];
  customer:CrmClient['details'];

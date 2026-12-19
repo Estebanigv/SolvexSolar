@@ -79,5 +79,10 @@
 .svx-file-row span{font-size:11px;color:var(--soft)}
 .svx-file-row svg{flex-shrink:0}
 .svx-log .svx-bubble:has(.svx-attachment){max-width:94%}
+.svx-viewer[data-slot=dialog-content]{width:min(96vw,960px);max-width:none;max-height:94dvh;overflow:auto;grid-template-columns:minmax(0,1fr);padding:18px;color:#103c48;background:white;overflow-wrap:anywhere}
+.svx-viewer [data-slot=dialog-header]{text-align:left;padding-right:24px}
+.svx-viewer>img{max-height:68dvh;width:100%;object-fit:contain}
+.svx-viewer>a{display:flex;align-items:center;gap:5px;color:#12664f;font-weight:650;font-size:14px}
+.svx-viewer .pdf-paper{max-height:58dvh}
 @media(max-width:550px){.svx-media-tabs{padding:6px;gap:4px}.svx-media-tabs button{font-size:11px;padding:7px 6px}}
 @media(prefers-reduced-motion:reduce){.svx-spin,.svx-progress{animation:none}.svx-photo img{transition:none}}

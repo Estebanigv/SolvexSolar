@@ -4,7 +4,7 @@ import type {PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask} from 'pdfjs-d
 import {ArrowLeft, ArrowRight, LoaderCircle} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 
-export default function BillPdfPreview({file}: {file: File}) {
+export default function BillPdfPreview({file,attachment=false}: {file: File;attachment?:boolean}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -25,12 +25,12 @@ export default function BillPdfPreview({file}: {file: File}) {
         const pdf = await task.promise;
         if (!cancelled) setDocument(pdf);
       } catch {
-        if (!cancelled) {setError('No se pudo mostrar este PDF. Si tiene contraseña, adjunta una copia sin protección o una imagen de la boleta.'); setLoading(false)}
+        if (!cancelled) {setError(attachment?'No se pudo mostrar el PDF. Abre el original para revisarlo.':'No se pudo mostrar este PDF. Si tiene contraseña, adjunta una copia sin protección o una imagen de la boleta.'); setLoading(false)}
       }
     }
     void load();
     return () => {cancelled = true; void task?.destroy()};
-  }, [file]);
+  }, [file,attachment]);
 
   useEffect(() => {
     if (!document) return;
@@ -60,7 +60,7 @@ export default function BillPdfPreview({file}: {file: File}) {
   return <div className="bill-pdf-preview">
     {loading && <p className="pdf-loading" role="status"><LoaderCircle className="animate-spin" size={18}/>Preparando vista previa…</p>}
     {error && <p className="field-error" role="alert">{error}</p>}
-    <div className="pdf-paper" hidden={!!error}><canvas ref={canvas} role="img" aria-label={`Boleta de electricidad, página ${pageNumber}`}/></div>
-    {document && <div className="pdf-pagination"><Button variant="outline" aria-label="Página anterior de la boleta" disabled={loading || pageNumber<=1} onClick={()=>{setLoading(true);setError('');setPageNumber(p=>p-1)}}><ArrowLeft/></Button><span aria-live="polite">Página {pageNumber} de {document.numPages}</span><Button variant="outline" aria-label="Página siguiente de la boleta" disabled={loading || pageNumber>=document.numPages} onClick={()=>{setLoading(true);setError('');setPageNumber(p=>p+1)}}><ArrowRight/></Button></div>}
+    <div className="pdf-paper" hidden={!!error}><canvas ref={canvas} role="img" aria-label={`${attachment?'Documento':'Boleta de electricidad'}, página ${pageNumber}`}/></div>
+    {document && <div className="pdf-pagination"><Button variant="outline" aria-label={attachment?'Página anterior':'Página anterior de la boleta'} disabled={loading || pageNumber<=1} onClick={()=>{setLoading(true);setError('');setPageNumber(p=>p-1)}}><ArrowLeft/></Button><span aria-live="polite">Página {pageNumber} de {document.numPages}</span><Button variant="outline" aria-label={attachment?'Página siguiente':'Página siguiente de la boleta'} disabled={loading || pageNumber>=document.numPages} onClick={()=>{setLoading(true);setError('');setPageNumber(p=>p+1)}}><ArrowRight/></Button></div>}
   </div>;
 }

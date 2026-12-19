@@ -47,6 +47,15 @@ const db=createClient('https://crm-test.invalid','test',{auth:{persistSession:fa
   }
   if(url.pathname.endsWith('/crm_inbox'))return Response.json([{client_id:id}]);
   if(url.pathname.endsWith('/crm_messages')){
+    if(url.searchParams.has('intake_id')){
+      assert.equal(url.searchParams.get('intake_id'),'eq.12345678901234567890');
+      assert.equal(url.searchParams.get('crm_intake.reviewer_id'),'eq.'+userId);
+      assert.equal(url.searchParams.get('crm_intake.chat_review_by'),'eq.'+userId);
+      assert.equal(url.searchParams.get('crm_intake.resolution'),'is.null');
+      assert.equal(url.searchParams.get('crm_intake.client_id'),'is.null');
+      assert.equal(url.searchParams.get('channel'),'eq.launchpro');
+      return Response.json(globalThis.__crmRoute.foreign?[]:[{body:'Solo lectura'}]);
+    }
     assert.equal(url.searchParams.get('crm_intake.client_id'),'eq.'+id);
     assert.equal(url.searchParams.get('limit'),'200');
     assert.match(url.searchParams.get('select'),/crm_intake!inner/);
@@ -106,6 +115,17 @@ globalThis.__crmRoute={db,userId};
   globalThis.__crmRoute.foreign=false;
   assert.deepEqual(await (await chat()).json(),[{body:'Demo'}]);
   assert.deepEqual(await (await inbox.GET(new Request('https://crm.test/api/crm/conversations'))).json(),[{client_id:id}]);
+  const review=(extra='')=>inbox.GET(new Request('https://crm.test/api/crm/conversations?review=12345678901234567890'+extra));
+  assert.equal((await review()).status,404);
+  globalThis.__crmRoute.role='admin';
+  assert.equal((await review('&client='+id)).status,400);
+  globalThis.__crmRoute.foreign=true;
+  assert.equal((await review()).status,404);
+  globalThis.__crmRoute.foreign=false;
+  const pending=await review();
+  assert.match(pending.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await pending.json(),[{body:'Solo lectura'}]);
+  delete globalThis.__crmRoute.role;
   const original=await attachment();
   assert.equal(original.status,200);
   assert.match(original.headers.get('cache-control'),/no-store/);

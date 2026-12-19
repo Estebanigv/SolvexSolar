@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {ArrowUpRight,ChevronRight} from 'lucide-react';
+import {ReviewConversation} from './crm-conversations';
+import {ArrowUpRight,ChevronRight,MessagesSquare} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {fromWebsite,intakeSearch,intakeMatches,intakeRows,investment,sourceStages,type Intake} from '@/lib/crm-intake';
@@ -36,8 +37,8 @@ export function SolarInfo({item:r}:{item:Intake}){
  </section>
 }
 
-type Props={allClients:CrmClient[];entries:CrmEntry[];pending:Intake[];source:CrmSource;onOpen:(entry:CrmEntry)=>void;refresh:()=>Promise<boolean>};
-function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[];source:CrmSource;done:()=>void;close:()=>void}){
+type Props={reviewer:string;allClients:CrmClient[];entries:CrmEntry[];pending:Intake[];source:CrmSource;onOpen:(entry:CrmEntry)=>void;refresh:()=>Promise<boolean>};
+function Review({item,clients,source,done,close,withChat}:{withChat:boolean;item:Intake;clients:CrmClient[];source:CrmSource;done:()=>void;close:()=>void}){
  const [team,setTeam]=useState<CrmTeamMember[]>([]);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [action,setAction]=useState<'linked'|'created'|'archived'>('linked'),[target,setTarget]=useState('');
@@ -63,9 +64,12 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
   setBusy(true);setError('');
   try{await source.resolveIntake(item.id,action,target||null);done()}catch(e){setError((e as Error).message);setBusy(false)}
  }
- return <Dialog open onOpenChange={open=>{if(!open&&!busy)close()}}><DialogContent className="crm-dialog solar-review">
+ return <Dialog open onOpenChange={open=>{if(!open&&!busy)close()}}><DialogContent className="crm-dialog solar-review" data-history={withChat}>
   <DialogHeader><DialogTitle>{item.customer.name}</DialogTitle><DialogDescription>{item.customer.phone} · {item.customer.email||'Sin correo'}</DialogDescription></DialogHeader>
+  {withChat&&<ReviewConversation item={item} archive={!!source.archive}/>}
+  <div className="review-decision">
   <div className="crm-form">
+   {withChat&&<h3>Resolver caso</h3>}
    <p>{count?'Posibles coincidencias ('+count+'). Compara los datos antes de vincular.':'Sin coincidencias directas en tu cartera.'}</p>
    {matchError&&<p role="alert">No se pudieron comprobar coincidencias externas. Vuelve a abrir la solicitud para reintentar.</p>}
    {suggestions.length>0&&<p>Hay coincidencias en otras carteras. Vincular conserva al ejecutivo actual y mantiene privada su ficha.</p>}
@@ -82,19 +86,23 @@ function Review({item,clients,source,done,close}:{item:Intake;clients:CrmClient[
    <div className="crm-actions"><Button variant="outline" disabled={busy} onClick={close}>Cancelar</Button><Button disabled={busy||!source.resolveIntake||(!target&&action!=='archived')} onClick={()=>void submit()}>{busy?'Procesando…':action==='linked'?'Confirmar vínculo':action==='created'?'Crear y asignar':'Confirmar archivo'}</Button></div>
   </div>
   <SolarInfo item={item}/>
+  </div>
  </DialogContent></Dialog>
 }
 
-export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Props){
+export function CrmIntake({reviewer,allClients,entries,pending,source,onOpen,refresh}:Props){
  const webCount=pending.filter(fromWebsite).length;
  const waCount=pending.filter(r=>r.id.startsWith('SVX-WA-')).length;
  const [scope,setScope]=useState(webCount?'web':waCount?'whatsapp':pending.length?'review':'all'),[step,setStep]=useState(''),[intent,setIntent]=useState(''),[channel,setChannel]=useState(''),[query,setQuery]=useState('');
  const [review,setReview]=useState<Intake|null>(null),[message,setMessage]=useState('');
+ const withChat=(r:Intake)=>!!reviewer&&r.chat_review_by===reviewer&&!r.client_id&&!r.resolution;
+ const histories=pending.filter(withChat).length;
+ const selected=pending.find(r=>r.id===review?.id);
  const rows=intakeRows(entries,pending);
- const tabs:[string,string,number][]=[['web','Web por asignar',webCount],...(waCount||scope==='whatsapp'?[['whatsapp','WhatsApp por asignar',waCount] as [string,string,number]]:[]),['review','Mi revisión',pending.length-webCount-waCount],['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
+ const tabs:[string,string,number][]=[['web','Web por asignar',webCount],...(waCount||scope==='whatsapp'?[['whatsapp','WhatsApp por asignar',waCount] as [string,string,number]]:[]),['review','Mi revisión',pending.length-webCount-waCount],...(histories||scope==='history'?[['history','Con historial',histories] as [string,string,number]]:[]),['linked','En cartera',rows.length-pending.length],['all','Todo',rows.length]];
  function chooseTab(id:string){setScope(id);setStep('');setQuery('');setIntent('');setChannel('');setMessage('')}
  const inScope=rows.filter(({item:r})=>
-  (scope==='all'||(scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')&&r.id.startsWith('SVX-WA-')===(scope==='whatsapp')))&&
+  (scope==='all'||(scope==='history'?withChat(r):scope==='linked'?!!r.resolution:!r.resolution&&fromWebsite(r)===(scope==='web')&&r.id.startsWith('SVX-WA-')===(scope==='whatsapp')))&&
   (!intent||investment(r)===intent)&&(!channel||r.solar.channel===channel)&&intakeSearch(r,query));
  const filtered=inScope.filter(({item})=>!step||original(item)===step);
  const stages=[...new Set([...sourceStages,...inScope.map(({item})=>original(item))])].map(name=>({name,count:inScope.filter(({item})=>original(item)===name).length})).filter(s=>s.count);
@@ -105,7 +113,7 @@ export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Pro
   <div className="solar-heading"><div><h3>Captación solar</h3><p>Revisa cada solicitud antes de vincularla o asignarla al equipo.</p></div>
    <div className="intake-tabs" role="group" aria-label="Bandejas de captación">{tabs.map(([id,label,n])=><button key={id} aria-pressed={scope===id} onClick={()=>chooseTab(id)}>{label} <strong>{n}</strong></button>)}</div></div>
   {message&&<p role="status">{message}</p>}
-  {scope==='web'?<div className="site-summary">
+  {scope==='history'?<div className="site-summary"><MessagesSquare size={18}/> Abre un caso para revisar sus mensajes y archivos antes de decidir.</div>:scope==='web'?<div className="site-summary">
    <strong>{webCount===0?'Sin solicitudes web pendientes':webCount===1?'1 solicitud web pendiente':webCount+' solicitudes web pendientes'}</strong>
    <span>{pending.filter(r=>fromWebsite(r)&&r.reason==='match').length} con posibles coincidencias</span>
    <span>{pending.filter(r=>fromWebsite(r)&&r.solar.attachments).length} con boletas en el correo</span>
@@ -130,11 +138,11 @@ export function CrmIntake({allClients,entries,pending,source,onOpen,refresh}:Pro
    {filtered.map(({item:r,entry})=><button key={r.id} onClick={()=>entry?onOpen(entry):setReview(r)}>
     <span><b>{r.customer.name==='User'?'Sin nombre':r.customer.name}</b><small>{r.customer.commune||r.customer.phone} · {contactSources[r.solar.channel]}</small></span>
     <span>{fromWebsite(r)?quoteTimestamp(r.received_at):original(r)}<small>{fromWebsite(r)?r.id+' · ':''}{r.solar.spend||'Gasto sin informar'}</small></span>
-    <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:fromWebsite(r)?r.solar.service||r.solar.site:'Revisar caso'}</small></span><ChevronRight size={16}/>
+    <span><b>{entry?crmStages[entry.stage]:r.reason==='match'?'Posible duplicado':'Sin ejecutivo'}</b><small>{entry?entry.client.owner?.full_name:withChat(r)?<span className="review-chat-label"><MessagesSquare size={14}/> Ver historial</span>:fromWebsite(r)?r.solar.service||r.solar.site:'Revisar caso'}</small></span><ChevronRight size={16}/>
    </button>)}
    {!filtered.length&&<p className="crm-empty">{query||step||intent||channel?'Sin coincidencias con los filtros actuales.':scope==='web'?'Las nuevas solicitudes del sitio aparecerán aquí para su revisión.':'No hay contactos en esta selección.'}</p>}
    </div>
   </div>
-  {review&&<Review item={review} clients={clients} source={source} close={()=>setReview(null)} done={()=>{setReview(null);setStep('');setMessage('Caso resuelto.');void refresh().then(ok=>{if(!ok)setMessage('Caso resuelto. Actualiza el CRM para ver los cambios.')})}}/>}
+  {selected&&<Review key={selected.id} item={selected} withChat={withChat(selected)} clients={clients} source={source} close={()=>setReview(null)} done={()=>{setReview(null);setStep('');setMessage('Caso resuelto.');void refresh().then(ok=>{if(!ok)setMessage('Caso resuelto. Actualiza el CRM para ver los cambios.')})}}/>}
  </div>
 }
