@@ -77,7 +77,7 @@ export function NextStep({entry,today}:{entry:CrmEntry;today:string}){
 }
 function FollowButton({entry,today,busy,openAction}:Pick<Props,'today'|'busy'|'openAction'>&{entry:CrmEntry}){
  const kind=pendingFollowup(entry,today)?.kind;
- const review=kind==='quote'||kind==='email';
+ const review=kind==='response'||kind==='quote'||kind==='email';
  const label=review?'Revisar':entry.nextContact?'Editar fecha':'Agendar';
  return <button className="deal-follow-button" disabled={busy}
   onClick={()=>openAction(entry,review?'timing':'follow')}>

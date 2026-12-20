@@ -4,7 +4,7 @@ import {requireMember,checkOrigin,privateHeaders,databaseError} from '@/lib/supa
 export async function GET(){return protectedApi(async()=>{
  const {db}=await requireMember();
  const [rows,count]=await Promise.all([
- db.from('crm_notifications').select('id,title,body,kind,client_id,created_at,read_at').order('created_at',{ascending:false}).limit(50),
+ db.from('crm_notifications').select('id,title,body,kind,client_id,project_id,created_at,read_at').order('created_at',{ascending:false}).limit(50),
  db.from('crm_notifications').select('id',{count:'exact',head:true}).is('read_at',null)
  ]);
  if(rows.error)databaseError(rows.error);if(count.error)databaseError(count.error);

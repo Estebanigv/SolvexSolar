@@ -40,6 +40,12 @@ const guide:Record<string,Topic[]>={
    'Pulsa «Limpiar filtros» si aparece. Revisa también el responsable seleccionado, si tienes acceso a varias carteras.',
    'Cambia a «Lista» para ver juntas las oportunidades que coinciden con tu búsqueda.'
   ]},
+  {question:'¿Cómo envío una cotización y reviso la respuesta?',steps:[
+   'Abre la propuesta emitida y pulsa «Revisar y enviar». Comprueba el destinatario, el correo y el PDF adjunto.',
+   'Pulsa «Enviar cotización». El seguimiento se agenda en tres días si no tenías otra fecha.',
+   'El cliente puede aceptar o rechazar desde el correo y confirmar su decisión en Solvex. Recibirás un aviso en la campana.',
+   'En Pendientes, abre «Respuestas por revisar», lee el comentario y marca la respuesta como revisada. Tú decides cuándo cambiar la etapa.'
+  ]},
   {question:'¿Cómo preparo otra cotización para el mismo cliente?',steps:[
    'Abre su ficha y usa el botón para cotizar. Si tienes un borrador en curso, vuelve al cotizador y guárdalo primero.',
    'Prepara y guarda la propuesta. En «Seguimiento» puedes consultar los proyectos del cliente.',

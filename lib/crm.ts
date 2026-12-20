@@ -13,10 +13,12 @@ export const leadFollowupSchema = z.object({
 export const crmNoteSchema = z.object({client_id:z.string().uuid(),body:z.string().trim().min(1).max(4000)});
 export type CrmClient = {id:string;details:QuoteInput['customer'];updated_at:string;created_at?:string;crm_number?:number;deleted_at?:string|null;owner_id:string;owner?:{full_name:string;identification_color?:string|null}|null};
 export type CrmLead = ClosingFields&{stage_since?:string|null;client_id:string;status:CrmStage;next_contact:string|null;updated_at:string};
-export type CrmQuote = {id:string;project_id:string;client_id:string;created_at:string;sent_on:string|null;sent_channel?:string|null;sent_recorded_at?:string|null;email_reply_on?:string|null;is_test?:boolean;deleted_at?:string|null;owner_id:string;payload:Pick<SavedQuote,'folio'|'calculation'>;followup?:(Followup&{stage_since?:string|null})|null};
+export type MailEvent={id:string;sent_at:string;recipient:string;decision:'accepted'|'declined'|null;responded_at:string|null;comment:string|null;reviewed_at:string|null};
+export type CrmQuote = {mail?:MailEvent[];id:string;project_id:string;client_id:string;created_at:string;sent_on:string|null;sent_channel?:string|null;sent_recorded_at?:string|null;email_reply_on?:string|null;is_test?:boolean;deleted_at?:string|null;owner_id:string;payload:Pick<SavedQuote,'folio'|'calculation'>;followup?:(Followup&{stage_since?:string|null})|null};
 export type CrmEntry = {
   id:string;kind:'lead'|'project';client:CrmClient;stage:CrmStage;
   nextContact:string|null;expected:string|null;amount:number|null;
+  mail?:(MailEvent&{folio:string;quoteId:string})[];
   quoteId:string|null;folio:string|null;revisions:number;updatedAt:string;
   stageSince?:string|null;firstQuotedAt?:string;lastQuotedAt?:string;lastSentOn?:string|null;lastEmail?:SentEmail|null;
   contactProfile?:ContactProfile|null;
@@ -82,6 +84,8 @@ export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmL
     versions.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
     const latest=versions[0],tracking=latest.followup;
     const sends=versions.filter(q=>q.sent_on).sort((a,b)=>b.sent_on!.localeCompare(a.sent_on!)||(b.sent_recorded_at??'').localeCompare(a.sent_recorded_at??'')||b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));
+    const mail=versions.flatMap(q=>(q.mail??[]).map(m=>({...m,quoteId:q.id,folio:q.payload.folio})))
+      .sort((a,b)=>b.sent_at.localeCompare(a.sent_at));
     const email=sends.find(q=>q.sent_channel==='email');
     const stage=projectStage(tracking?.status,!!sends.length,initialStages.get(id));
     quoted.add(latest.client_id);
@@ -92,7 +96,7 @@ export function buildCrmEntries(clients:CrmClient[],quotes:CrmQuote[],leads:CrmL
       nextContact:tracking?.next_contact??null,expected:tracking?.updated_at??null,
       expectedClose:tracking?.expected_close??null,lostReason:tracking?.lost_reason??null,
       amount:latest.payload.calculation.total,quoteId:latest.id,folio:latest.payload.folio,
-      revisions:versions.length,updatedAt:[latest.created_at,tracking?.updated_at??'',...sends.flatMap(q=>[q.sent_on!+'T12:00:00Z',q.email_reply_on?q.email_reply_on+'T12:00:00Z':''])].sort().at(-1)!});
+      mail,revisions:versions.length,updatedAt:[...mail.map(m=>m.reviewed_at||m.responded_at||m.sent_at),latest.created_at,tracking?.updated_at??'',...sends.flatMap(q=>[q.sent_on!+'T12:00:00Z',q.email_reply_on?q.email_reply_on+'T12:00:00Z':''])].sort().at(-1)!});
   }
   const tracking=new Map(leads.map(l=>[l.client_id,l]));
   for(const client of customers.values())if(!quoted.has(client.id)){

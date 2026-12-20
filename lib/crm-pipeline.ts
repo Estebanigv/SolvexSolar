@@ -26,6 +26,8 @@ export function clientRef(number:number|undefined){
 }
 export function pendingFollowup(entry:CrmEntry,today:string){
   if(entry.stage==='rejected'||entry.stage==='accepted')return null;
+  const reply=entry.mail?.find(m=>m.decision&&!m.reviewed_at);
+  if(reply)return {kind:'response' as const,reason:(reply.decision==='accepted'?'Propuesta aceptada':'Propuesta rechazada')+' · Revisar respuesta'};
   const email=entry.lastEmail;
   if(entry.nextContact&&entry.nextContact<=today){
     const overdue=daysBetween(entry.nextContact,today);

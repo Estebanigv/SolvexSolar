@@ -202,7 +202,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
         openedRequest.current=openRequest.token;setInactive(false);
         const target=findCrmTarget(r.entries,openRequest);
         if(openRequest.pending){setSignal('all');setOwner(r.currentUserId??'');setSmartView('attention')}
-        setInitialPanel('overview');setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
+        setInitialPanel(target?.mail?.some(m=>m.decision&&!m.reviewed_at)?'timing':'overview');setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
         setNotice(target||openRequest.pending||openRequest.area?'': 'Esta oportunidad no está disponible en tu cartera. Puede estar en Abandonados, marcada como prueba o fuera de tus permisos.');
       });
     });

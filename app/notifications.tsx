@@ -5,7 +5,7 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import {Button} from '@/components/ui/button';
 import {disconnectPushDevice} from '@/lib/push-device';
 import './notifications.css';
-type Notice={id:string;title:string;body:string;kind:'assignment'|'reminder';client_id:string|null;created_at:string;read_at:string|null};
+type Notice={id:string;title:string;body:string;kind:'assignment'|'reminder'|'quote_reply';project_id?:string|null;client_id:string|null;created_at:string;read_at:string|null};
 async function api<T>(url:string,method='GET',body?:unknown):Promise<T>{
  const r=await fetch(url,{method,cache:'no-store',...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
  const value=await r.json() as T&{error?:string};if(!r.ok)throw Error(value.error||'No se pudieron consultar los avisos.');return value;
@@ -81,7 +81,7 @@ export function NotificationCenter({userId,preview=false}:{userId:string;preview
  }
  async function openNotice(n:Notice,area:'tasks'|'opportunities'='opportunities'){
   await read(n.id);setOpen(false);
-  window.dispatchEvent(new CustomEvent('solvex:crm-notification',{detail:{clientId:n.client_id,area,pending:n.kind==='reminder'}}));
+  window.dispatchEvent(new CustomEvent('solvex:crm-notification',{detail:{clientId:n.client_id,projectId:n.project_id??undefined,area,pending:n.kind==='reminder'}}));
  }
  return <><button type="button" className="toolbar-icon notification-bell" onClick={()=>setOpen(true)} title="Notificaciones" aria-label={unread?'Notificaciones: '+unread+' sin leer':'Notificaciones'}><Bell size={19}/>{unread>0&&<span>{unread>99?'99+':unread}</span>}</button>
  <Dialog open={open} onOpenChange={setOpen}><DialogContent className="notification-dialog"><DialogHeader><DialogTitle><BellRing size={22}/>Tus notificaciones</DialogTitle><DialogDescription>Leads asignados y recordatorios de tus tareas y contactos.</DialogDescription></DialogHeader>

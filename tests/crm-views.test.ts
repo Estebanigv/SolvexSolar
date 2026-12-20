@@ -61,6 +61,6 @@ const unsent={...base,id:'unsent',kind:'project' as const,firstQuotedAt:'2026-10
 const oldLead={...red,id:'missing',nextContact:null};
 const multiple={...waiting,id:'both',nextContact:today};
 const queue=followupGroups([unsent,due,overdue,waiting,oldLead,future,closed,multiple],today);
-assert.deepEqual(queue,{overdue:[overdue],today:[due,multiple],email:[waiting],quote:[unsent],unplanned:[oldLead]});
+assert.deepEqual(queue,{response:[],overdue:[overdue],today:[due,multiple],email:[waiting],quote:[unsent],unplanned:[oldLead]});
 assert.deepEqual(Object.values(followupGroups([future,closed,base],today)).flat(),[]);
 assert.equal(followupGroups([{...multiple,nextContact:future.nextContact}],today).email.length,1);

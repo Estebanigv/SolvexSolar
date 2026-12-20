@@ -42,7 +42,7 @@ export function SendFollowup({entry,source,onSaved}:{entry:CrmEntry;source:CrmSo
   const [channel,setChannel]=useState<'email'|'whatsapp'|'other'>('email');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   if(!entry.quoteId||entry.stage==='rejected'||entry.stage==='accepted')return null;
-  if(!opened)return <Button variant="outline" onClick={()=>setOpened(true)}>Registrar envío de la cotización</Button>;
+  if(!opened)return <Button variant="outline" onClick={()=>setOpened(true)}>Registrar un envío externo</Button>;
   async function save(){setBusy(true);setError('');
     try{await source.recordSend(entry.quoteId!,day,channel);await onSaved()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }

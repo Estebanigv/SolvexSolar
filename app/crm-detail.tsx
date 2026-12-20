@@ -1,4 +1,5 @@
 'use client';
+import {MailTimeline} from './quote-mail';
 import {LoadProgress} from './load-progress';
 import {Conversation} from './crm-conversations';
 import {useEffect,useState} from 'react';
@@ -82,6 +83,8 @@ export function CrmDetail({initialPanel='overview',entry,related,onActivity,sour
  const customer=entry.client.details;
  const timing=<section className="crm-detail-section followup-history">
   <h3>Tiempo y seguimiento</h3>
+  <MailTimeline entry={entry} onReviewed={onProgress}/>
+  {entry.quoteId&&onPreview&&<Button disabled={busy} variant="outline" onClick={()=>void preview(entry.quoteId!)}><FileText/>Ver propuesta y enviar por correo</Button>}
   <TimingSummary entry={entry} detail/>
   <EmailFollowup entry={entry} source={source} onSaved={onProgress}/>
   <SendFollowup entry={entry} source={source} onSaved={onProgress}/>

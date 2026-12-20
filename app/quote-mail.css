@@ -1,0 +1,58 @@
+.sv-mail[role=dialog]{
+ width:min(1030px,96vw);max-width:96vw;max-height:94dvh;padding:0;gap:0;display:flex;flex-direction:column;
+ background:white;color:#0d3847;border-radius:18px;overflow:hidden;font-size:15px;line-height:1.5;
+}
+.sv-mail header{padding:18px 50px 18px 24px;border-bottom:1px solid #d8e5e7;overflow-wrap:anywhere}
+.sv-mail header h2,.sv-result h3{font-size:22px;line-height:1.3;font-weight:800;margin:0 0 4px;color:#0b3644}
+.sv-mail header p{color:#466775;margin:0}
+.sv-columns{display:grid;grid-template-columns:minmax(265px,32%) minmax(0,1fr);height:min(690px,68dvh);min-height:0}
+.sv-columns aside,.sv-result,.sv-columns{scrollbar-width:thin;scrollbar-color:#7fa6a2 transparent;overflow:auto}
+.sv-columns aside{padding:24px;overflow-wrap:anywhere}
+.sv-columns h3{font-size:17px;font-weight:750;margin:0 0 20px}
+.sv-columns dt{font-size:14px;color:#51707a}
+.sv-columns dd{font-weight:650;margin:2px 0 18px}
+.sv-columns a,.sv-response a{color:#086653;text-decoration:underline;text-underline-offset:3px}
+.sv-columns a,.sv-preview button,.sv-primary,.sv-back{display:inline-flex;gap:8px;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.sv-columns aside p,.sv-repeat{display:flex;align-items:flex-start;gap:9px;background:#edf6f3;padding:14px;color:#225b52;font-size:14px;margin:24px 0 0;border-radius:10px}
+.sv-repeat{background:#ffefdc;color:#884300;cursor:pointer}
+.sv-repeat input{accent-color:#086553;width:18px;height:18px;flex-shrink:0}
+.sv-preview{background:#e8f0f2;display:flex;flex-direction:column;padding:12px 18px 18px;gap:10px;min-height:0}
+.sv-preview button,.sv-primary,.sv-back{padding:10px 16px;min-height:44px;cursor:pointer;border-radius:9px;border:none;color:#264f5d;background:transparent}
+.sv-preview button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #1232;color:#076352}
+.sv-preview iframe{border:0;border-radius:10px;width:100%;flex:1;background:white}
+.sv-mail footer{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid #d8e5e7;font-size:14px;color:#4f6c76}
+.sv-mail footer>:first-child{margin-right:auto;flex:1;font-size:14px;line-height:1.45}
+.sv-primary{background:#086553;color:white}
+.sv-primary:hover{background:#084c44}
+.sv-back:hover{background:#edf4f5}
+.sv-mail button:disabled,.sv-response button:disabled{opacity:.55;cursor:default}
+.sv-result{padding:34px;max-width:620px;align-self:center;text-align:center;overflow-wrap:anywhere}
+.sv-result svg,.sv-response section svg{display:inline-block;color:#086553;margin-bottom:12px}
+.sv-result p,.sv-response p{margin:14px 0}
+.sv-timeline article{padding:14px;border:1px solid #d6e5e7;border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere}
+.sv-timeline article[data-pending=true]{background:#eff8f4;border-color:#92c5b7}
+.sv-timeline p,.sv-timeline blockquote{margin:6px 0 10px}
+.sv-timeline blockquote{border-left:3px solid #338275;padding-left:12px;white-space:pre-wrap}
+.sv-response{min-height:100dvh;display:grid;place-items:center;padding:18px;background:#ebf3f3;color:#103b47;line-height:1.55;font-size:16px}
+.sv-response article{width:min(100%,540px);background:white;border-radius:18px;overflow:hidden;box-shadow:0 15px 50px #0b364414}
+.sv-response header{font-weight:800;letter-spacing:3px;font-size:20px;padding:22px 7%;background:#083440;color:white;border-bottom:4px solid #bfdf63}
+.sv-response header span{color:#c5e574}
+.sv-response section{padding:16px 7% 24px}
+.sv-response h1{font-size:clamp(23px,4vw,30px);font-weight:800;line-height:1.22}
+.sv-response label{display:block;font-weight:650}
+.sv-response textarea{display:block;width:100%;border:1px solid #a1b8bb;border-radius:9px;margin:8px 0 18px;padding:10px;font:inherit;font-weight:400}
+.sv-response footer{padding:16px 7%;border-top:1px solid #d8e5e7;font-size:14px;overflow-wrap:anywhere}
+.sv-mail [role=alert],.sv-response [role=alert],.sv-timeline [role=alert]{color:#a43221}
+@media(max-width:720px){
+ .sv-mail[role=dialog]{width:100vw;max-width:100vw;max-height:100dvh;border-radius:12px}
+ .sv-columns{display:block;height:76dvh}
+ .sv-columns aside{padding:14px 18px}
+ .sv-columns aside h3,.sv-columns aside p,.sv-mail footer span{display:none}
+ .sv-columns dl{display:grid;grid-template-columns:58px 1fr;font-size:14px}
+ .sv-columns dd{margin:0 0 7px}
+ .sv-preview{height:78dvh;padding:10px}
+ .sv-preview button{padding:8px 11px}
+ .sv-mail footer{padding:10px;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+ .sv-mail footer p:first-child{flex:1 1 100%}
+ .sv-response button{width:100%}
+}

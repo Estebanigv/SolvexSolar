@@ -7,11 +7,11 @@ export type SmartView=keyof typeof smartViews;
 export const crmSorts={attention:'Prioridad de atención',recent:'Últimos cambios',value:'Mayor monto',closing:'Fecha de cierre'} as const;
 export type CrmSort=keyof typeof crmSorts;
 export const followupLabels={
- overdue:'Vencidos',today:'Para hoy',email:'Correo sin respuesta',quote:'Envío por verificar',unplanned:'Sin fecha de contacto'
+ response:'Respuestas por revisar',overdue:'Vencidos',today:'Para hoy',email:'Correo sin respuesta',quote:'Envío por verificar',unplanned:'Sin fecha de contacto'
 } as const;
 export type FollowupKind=keyof typeof followupLabels;
 export function followupGroups(entries:CrmEntry[],today:string){
- const groups:Record<FollowupKind,CrmEntry[]>={overdue:[],today:[],email:[],quote:[],unplanned:[]};
+ const groups:Record<FollowupKind,CrmEntry[]>={response:[],overdue:[],today:[],email:[],quote:[],unplanned:[]};
  for(const entry of entries){
   const pending=pendingFollowup(entry,today);
   if(pending)groups[pending.kind].push(entry);

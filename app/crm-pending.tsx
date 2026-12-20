@@ -8,6 +8,7 @@ import {ActivitySignal,ClientAvatar,ContactLinks,DealActions,NextStep,type OpenA
 import {CrmOwnerBadge} from './crm-ownership';
 
 const actions={
+ response:{icon:Mail,label:'Revisar respuesta',panel:'timing'},
  overdue:{icon:CalendarClock,label:'Reprogramar',panel:'follow'},
  today:{icon:CalendarDays,label:'Seguimiento',panel:'follow'},
  email:{icon:Mail,label:'Revisar correo',panel:'timing'},
