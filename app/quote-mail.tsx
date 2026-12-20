@@ -3,7 +3,8 @@ import {useEffect,useState} from 'react';
 import {ArrowRight,CheckCircle2,FileText,LoaderCircle,Mail,Send} from 'lucide-react';
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from '@/components/ui/dialog';
 import type {SavedQuote} from '@/lib/quote';
-import {sender,type MailPreview} from '@/lib/quote-mail';
+import {MailMontage,type Montage} from './mail-montage';
+import {sender,montageCid,type MailPreview} from '@/lib/quote-mail';
 import type {CrmEntry} from '@/lib/crm';
 import './quote-mail.css';
 
@@ -18,6 +19,8 @@ async function request<T>(id:string,method:string,body?:object,signal?:AbortSign
 export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose:()=>void;onSent:()=>void;onCrm:()=>void}){
  const [preview,setPreview]=useState<MailPreview>(),[error,setError]=useState('');
  const [busy,setBusy]=useState(false),[sent,setSent]=useState(false),[pdf,setPdf]=useState(false);
+ const [montage,setMontage]=useState<Montage>(),[processing,setProcessing]=useState(false);
+ const blocked=processing||!!montage&&!montage.reviewed;
  const [ready,setReady]=useState(false),[repeat,setRepeat]=useState(false);
  useEffect(()=>{
   const abort=new AbortController();
@@ -25,10 +28,10 @@ export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose
   return ()=>abort.abort();
  },[quote.id]);
  async function send(){
-  if(!preview||busy||!ready||error||(preview.previous&&!repeat))return;
+  if(!preview||busy||blocked||!ready||error||(preview.previous&&!repeat))return;
   setBusy(true);
   try{
-   await request(quote.id,'POST',{recipient:preview.recipient,folio:quote.folio,previous:preview.previous});
+   await request(quote.id,'POST',{recipient:preview.recipient,folio:quote.folio,previous:preview.previous,montage});
    setSent(true);onSent();
   }catch(e){setError(e instanceof TypeError?'Se perdió la conexión. Verifica el historial antes de volver a enviar.':(e as Error).message)}
   finally{setBusy(false)}
@@ -46,6 +49,7 @@ export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose
  <aside><h3>Datos del envío</h3>
  <dl><dt>Para</dt><dd>{preview.recipient}</dd><dt>Desde</dt><dd>{sender}</dd><dt>Asunto</dt><dd>{preview.subject}</dd></dl>
  <a href={url} target="_blank" rel="noopener noreferrer"><FileText size={18}/>Abrir PDF en otra pestaña</a>
+ {preview.montageHtml&&<MailMontage panels={quote.calculation.panels} value={montage} disabled={busy||processing} working={setProcessing} change={next=>{if(next?.image!==montage?.image)setReady(false);setPdf(false);setMontage(next)}}/>}
  {preview.previous?<label className="sv-repeat"><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/>
  <span>Ya se envió {preview.sentAt&&'el '+stamp(preview.sentAt)}. Quiero reenviar e invalidar el enlace anterior.</span></label>:
  quote.isTest?<p>Prueba sin valor comercial. Revisa la respuesta en CRM comercial → Pruebas.</p>:<p>El envío quedará en el CRM. Si no hay una fecha de seguimiento, se agendará para dentro de 3 días.</p>}
@@ -53,12 +57,12 @@ export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose
  <div className="sv-preview"><div role="group" aria-label="Vista previa">
  <button aria-pressed={!pdf} onClick={()=>setPdf(false)}><Mail size={17}/>Correo</button>
  <button aria-pressed={pdf} onClick={()=>setPdf(true)}><FileText size={17}/>PDF adjunto</button></div>
- <iframe title="Vista previa del correo" hidden={pdf} tabIndex={-1} sandbox="" srcDoc={preview.html} onLoad={()=>setReady(true)}/>
+ <iframe title="Vista previa del correo" hidden={pdf} tabIndex={-1} sandbox="" srcDoc={montage&&preview.montageHtml?preview.montageHtml.replace('cid:'+montageCid,montage.image):preview.html} onLoad={()=>setReady(true)}/>
  {pdf&&<iframe title="Cotización adjunta" src={url}/>}
  </div></div>
- <footer>{error?<p role="alert">{error}</p>:<span>El cliente confirmará su respuesta en Solvex.</span>}
+ <footer>{error?<p role="alert">{error}</p>:<span>{processing?'Preparando imagen…':blocked?'Revisa y autoriza la imagen antes de enviar.':'El cliente confirmará su respuesta en Solvex.'}</span>}
  <button className="sv-back" disabled={busy} onClick={onClose}>Volver</button>
- <button className="sv-primary" disabled={!!error||!ready||busy||!!preview.previous&&!repeat} onClick={send}>
+ <button className="sv-primary" disabled={!!error||blocked||!ready||busy||!!preview.previous&&!repeat} onClick={send}>
  {busy?<LoaderCircle className="animate-spin" size={18}/>:<Send size={18}/>}{busy?'Enviando…':preview.previous?'Reenviar correo':'Enviar cotización'}</button></footer></>:
  <div className="sv-result">{error?<><p role="alert">{error}</p><button className="sv-primary" onClick={onClose}>Volver a la propuesta</button></>:<p role="status">Preparando el correo…</p>}</div>}
  </DialogContent></Dialog>

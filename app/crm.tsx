@@ -194,6 +194,13 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     document.addEventListener('visibilitychange',sync);
     return()=>{clearInterval(timer);controller.abort();document.removeEventListener('visibilitychange',sync)};
   },[visible,dataSource,canTrashLeads,currentUserId,loading,busy,pendingIntake,canViewAll,load]);
+  useEffect(()=>{
+    if(!seeTrials||trial||!visible||loading||!trials.some(t=>t.mail?.some(m=>!m.decision)))return;
+    const update=()=>{if(!document.hidden)void load()};
+    const timer=setInterval(update,30000);
+    document.addEventListener('visibilitychange',update);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update)};
+  },[seeTrials,trial,visible,loading,trials,load]);
   const openedRequest=useRef<number|null>(null);
   useEffect(()=>{
     if(!visible)return;

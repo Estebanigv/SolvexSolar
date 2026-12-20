@@ -20,6 +20,13 @@
 .sv-preview button,.sv-primary,.sv-back{padding:10px 16px;min-height:44px;cursor:pointer;border-radius:9px;border:none;color:#264f5d;background:transparent}
 .sv-preview button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #1232;color:#076352}
 .sv-preview iframe{border:0;border-radius:10px;width:100%;flex:1;background:white}
+.sv-montage{margin-top:18px;padding-top:14px;border-top:1px solid #d8e5e7;display:grid;gap:10px;font-size:14px}
+.sv-montage input[type=checkbox]{width:17px;height:17px;accent-color:#076553;vertical-align:middle;margin-right:5px}
+.sv-montage button,.sv-file{display:flex;position:relative;align-items:center;justify-content:center;gap:8px;border:1px solid #a7c4c3;border-radius:8px;background:white;color:#065949;cursor:pointer;padding:10px 6px;font-weight:700}
+.sv-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.sv-file:focus-within{outline:2px solid #14755d}
+.sv-montage small{font-size:13px;color:#40616c}
+.sv-montage details>*{margin:8px 0;max-width:100%}
 .sv-mail footer{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid #d8e5e7;font-size:14px;color:#4f6c76}
 .sv-mail footer>:first-child{margin-right:auto;flex:1;font-size:14px;line-height:1.45}
 .sv-primary{background:#086553;color:white}

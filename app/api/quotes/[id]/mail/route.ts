@@ -9,6 +9,7 @@ import {requireCrmMember,requireCrmClient} from '@/lib/supabase/crm-access';
 import {mailCommand} from '@/lib/supabase/quote-mail';
 import {sender,recipient,quoteMessage} from '@/lib/quote-mail';
 import type {SavedQuote} from '@/lib/quote';
+import {inlineMontage,montageSchema} from '@/lib/mail-montage';
 import {quotePdf} from '@/lib/pdf';
 
 export const maxDuration=60;
@@ -44,17 +45,22 @@ export async function GET(request:Request,context:Context){return protectedApi(a
  if(new URL(request.url).searchParams.has('pdf')){
   return new Response(new Uint8Array(await attachment(q)),{headers:{...privateHeaders,'Content-Type':'application/pdf','Content-Disposition':'inline; filename="'+q.folio+'.pdf"'}});
  }
- const {subject,html}=quoteMessage(q,info.expires);
- return Response.json({subject,html,recipient:to,previous:info.previous,sentAt:info.sentAt},{headers:privateHeaders});
+ const now=new Date();
+ const {subject,html}=quoteMessage(q,info.expires,undefined,now);
+ const montageHtml=q.calculation.panels>0?quoteMessage(q,info.expires,undefined,now,true).html:undefined;
+ return Response.json({subject,html,montageHtml,recipient:to,previous:info.previous,sentAt:info.sentAt},{headers:privateHeaders});
 })}
 
 export async function POST(request:Request,context:Context){return protectedApi(async()=>{
  checkOrigin(request);
- const body=z.object({recipient:z.string().email(),folio:z.string(),previous:z.string().uuid().nullable()}).strict().parse(await request.json());
+ if(Number(request.headers.get('content-length'))>4_000_000)throw new AccessError('El fotomontaje es demasiado grande.',413);
+ const body=z.object({montage:montageSchema.optional(),recipient:z.string().email(),folio:z.string(),previous:z.string().uuid().nullable()}).strict().parse(await request.json());
  const {db,id,q,to,info}=await delivery(context);
  if(to!==body.recipient||q.folio!==body.folio||body.previous!==info.previous)throw new AccessError('La cotización cambió. Vuelve a revisar el correo.',409);
  const pass=process.env.SOLVEX_SMTP_PASSWORD;
  if(!pass)throw new AccessError('El buzón no está disponible en este entorno.',503);
+ if(body.montage&&!(q.calculation.panels>0))throw new AccessError('Esta cotización no incluye paneles.',422);
+ const montage=body.montage?await inlineMontage(body.montage,q.folio).catch(()=>{throw new AccessError('Revisa el formato del fotomontaje.',422)}):null;
  const pdf=await attachment(q);
  const token=randomBytes(32).toString('hex');
  const hash=createHash('sha256').update(token).digest('hex');
@@ -62,8 +68,8 @@ export async function POST(request:Request,context:Context){return protectedApi(
   connectionTimeout:10000,greetingTimeout:8000,socketTimeout:18000,disableFileAccess:true,disableUrlAccess:true});
  await mailCommand(db,'reserve',id,hash,body.previous??'');
  try{
-  await transport.sendMail({from:{name:'Solvex Solar',address:sender},to:{name:'',address:to},...quoteMessage(q,info.expires,token),
-    attachments:[{filename:q.folio+'.pdf',content:pdf,contentType:'application/pdf'}]});
+  await transport.sendMail({from:{name:'Solvex Solar',address:sender},to:{name:'',address:to},...quoteMessage(q,info.expires,token,new Date(),!!montage),
+    attachments:[{filename:q.folio+'.pdf',content:pdf,contentType:'application/pdf'},...(montage?[montage]:[])]});
  }catch(error){
   const e=error as {command?:string;responseCode?:number};
   if(e.command==='DATA'&&!e.responseCode)throw new AccessError('Se interrumpió la confirmación del buzón. Verifica el envío antes de repetirlo.',502);

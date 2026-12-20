@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {calculate,newQuote,initialProducts,initialSettings,type SavedQuote} from '../lib/quote';
 import {quoteMessage,recipient,responseInput} from '../lib/quote-mail';
+import {montageSchema} from '../lib/mail-montage';
 import {buildCrmEntries,type CrmClient} from '../lib/crm';
 import {pendingFollowup} from '../lib/crm-pipeline';
 const input=newQuote();
@@ -21,6 +22,23 @@ const preview=quoteMessage(q,'2026-12-30',undefined,new Date(date));
 const live=quoteMessage(q,'2026-12-30',token,new Date(date));
 assert.match(live.html,/Buenos días, Ana &lt;img src=x&gt; &amp; Juan/);
 assert(!preview.html.includes('/responder'));
+const publicQuote={...q,input:{...q.input,payment:'Transferencia bancaria',documentPaymentSchedule:[{label:'Anticipo',percent:40},{label:'Entrega',percent:60}],
+ hiddenLineIds:[q.calculation.lines[1].id]},calculation:{...q.calculation,lines:q.calculation.lines.map((l,i)=>({...l,name:i===1?'Oculto en PDF':l.name,source:'INTERNO'}))}};
+for(const photo of [true,false]){
+ const msg=quoteMessage(publicQuote,'2026-12-30',token,new Date(date),photo);
+ assert.equal(msg.html.includes('cid:montaje@solvexsolar.cl'),photo);
+ assert.equal(msg.html.includes('<img '),photo);
+ for(const part of [msg.text,msg.html]){
+  assert(!part.includes('Oculto en PDF')&&!part.includes('INTERNO'));
+  assert(part.includes('Servicio de instalación')&&part.includes('40 % · Anticipo'));
+  assert(part.indexOf('Transferencia bancaria')>part.indexOf('Servicio de instalación'));
+  assert(part.indexOf("$")>part.indexOf('60 % · Entrega'));
+  assert(part.indexOf("$")<part.indexOf('Aceptar propuesta'));
+ }
+}
+assert(!montageSchema.safeParse({reviewed:false,image:'data:image/png;base64,AAAA'}).success);
+assert(!montageSchema.safeParse({reviewed:true,image:'https://example.org/x.jpg'}).success);
+assert(!quoteMessage({...q,input:{...q.input,showItemDetails:false}},'2026-12-30').html.includes('Servicio de instalación'));
 assert.equal(live.html.replaceAll('https://cotizador.solvexsolar.cl/responder#'+token+'.aceptar','#').replaceAll('https://cotizador.solvexsolar.cl/responder#'+token+'.rechazar','#'),preview.html);
 assert(live.text.includes(token+'.aceptar')&&live.text.includes(token+'.rechazar'));
 input.customer.email+='\r\nbcc:other@example.cl';
