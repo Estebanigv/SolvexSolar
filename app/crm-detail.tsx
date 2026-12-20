@@ -72,14 +72,21 @@ export function QuickFollow({entry,currentUserId,onClose,onSave}:{
  </Dialog>
 }
 
-export function CrmDetail({initialPanel='overview',entry,related,onActivity,source,onClose,onSave,onQuote,onPreview,onProfile,onAssigned,onProgress,onLogistics,onDelete,quoteDisabled,currentUserId=''}:{initialPanel?:CrmPanel;onActivity:(id:string,at:string)=>void;onDelete?:()=>void;currentUserId?:string;entry:CrmEntry;related:CrmEntry[];source:CrmSource;onClose:()=>void;onSave:(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields)=>Promise<void>;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onProfile:(profile:ContactProfile)=>void;onAssigned:()=>Promise<void>;onProgress:()=>Promise<void>;onLogistics:()=>void;quoteDisabled:boolean}){
+export function CrmDetail({initialPanel='overview',entry,related,onActivity,source,onClose,onSave,onQuote,onPreview,onProfile,onAssigned,onProgress,onLogistics,onDelete,quoteDisabled,currentUserId=''}:{initialPanel?:CrmPanel|'timing';onActivity:(id:string,at:string)=>void;onDelete?:()=>void;currentUserId?:string;entry:CrmEntry;related:CrmEntry[];source:CrmSource;onClose:()=>void;onSave:(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields)=>Promise<void>;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onProfile:(profile:ContactProfile)=>void;onAssigned:()=>Promise<void>;onProgress:()=>Promise<void>;onLogistics:()=>void;quoteDisabled:boolean}){
  const [assigning,setAssigning]=useState(false);
- const [panel,setPanel]=useState<CrmPanel>(initialPanel);
+ const [panel,setPanel]=useState<CrmPanel>(initialPanel==='timing'?'overview':initialPanel);
  const [stage,setStage]=useState(entry.stage),[date,setDate]=useState(entry.nextContact??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [expectedClose,setExpectedClose]=useState(entry.expectedClose??''),[lostReason,setLostReason]=useState(entry.lostReason??'');
  const [notesDone,setNotesDone]=useState(0);
  const [notes,setNotes]=useState<CrmNote[]>([]),[total,setTotal]=useState(0),[note,setNote]=useState(''),[noteLoading,setNoteLoading]=useState(true),[noteBusy,setNoteBusy]=useState(false),[noteError,setNoteError]=useState('');
  const customer=entry.client.details;
+ const timing=<section className="crm-detail-section followup-history">
+  <h3>Tiempo y seguimiento</h3>
+  <TimingSummary entry={entry} detail/>
+  <EmailFollowup entry={entry} source={source} onSaved={onProgress}/>
+  <SendFollowup entry={entry} source={source} onSaved={onProgress}/>
+  {(entry.stage==='visit'||entry.stage==='accepted')&&<Button variant="outline" onClick={onLogistics}>Abrir Logística CRM</Button>}
+ </section>;
  useEffect(()=>{let active=true;source.notes(entry.client.id,0,step=>{if(active)setNotesDone(step)}).then(r=>{if(active){setNotes(r.notes);setTotal(r.total)}}).catch(e=>{if(active)setNoteError(e.message)}).finally(()=>{if(active)setNoteLoading(false)});return()=>{active=false}},[source,entry.client.id]);
  async function save(){setBusy(true);setError('');try{await onSave(entry,stage,date||null,{expected_close:expectedClose||null,lost_reason:lostReason.trim()||null});onClose()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  async function addNote(){setNoteBusy(true);setNoteError('');try{const result=await source.addNote(entry.client.id,note.trim());onActivity(entry.client.id,result.note.created_at);setNotes(rows=>[result.note,...rows]);setTotal(n=>n+1);setNote('')}catch(e){setNoteError((e as Error).message)}finally{setNoteBusy(false)}}
@@ -101,8 +108,9 @@ export function CrmDetail({initialPanel='overview',entry,related,onActivity,sour
    <nav className="crm-detail-tabs" aria-label="Ficha del cliente">{([['overview','Seguimiento'],['messages','Mensajes'],['tasks','Tareas'],['notes','Notas'],['activity','Actividad']] as const).map(([id,label])=><button key={id} aria-current={panel===id?'page':undefined} onClick={()=>setPanel(id)}>{label}{id==='notes'&&<span>{total}</span>}</button>)}</nav>
    {error&&<p className="crm-error" role="alert">{error}</p>}
    {panel==='overview'&&<>
+    {initialPanel==='timing'&&timing}
     <form className="crm-detail-section crm-form deal-follow" onSubmit={e=>{e.preventDefault();void save()}}><h3>Seguimiento de {entry.folio??'este lead'}</h3><FollowFields {...{stage,date,setStage,setDate,busy}}/><label>Fecha estimada de cierre<input type="date" disabled={busy} value={expectedClose} onChange={e=>setExpectedClose(e.target.value)}/></label>{(stage==='rejected'||!!lostReason)&&<label>Motivo de pérdida<textarea rows={3} maxLength={500} disabled={busy} value={lostReason} onChange={e=>setLostReason(e.target.value)} placeholder="Ej.: presupuesto, factibilidad o proyecto postergado"/><span className="crm-field-help">Puedes editar el motivo al reabrir la oportunidad.</span></label>}<p className="crm-field-help">Puedes elegir cualquier etapa. El cambio conserva las cotizaciones y su historial de envíos.</p><Button disabled={busy||noteBusy||assigning} type="submit"><Check size={16}/>{busy?'Guardando…':'Guardar seguimiento'}</Button></form>
-    <section className="crm-detail-section"><h3>Tiempo y seguimiento</h3><TimingSummary entry={entry} detail/><SendFollowup entry={entry} source={source} onSaved={onProgress}/><EmailFollowup entry={entry} source={source} onSaved={onProgress}/>{(entry.stage==='visit'||entry.stage==='accepted')&&<Button variant="outline" onClick={onLogistics}>Abrir Logística CRM</Button>}</section>
+    {initialPanel!=='timing'&&timing}
 
     {entry.intake?.map(item=><SolarInfo key={item.id} item={item}/>)}
     <section className="crm-detail-section"><h3>Proyectos del cliente</h3>{related.filter(e=>e.kind==='project').map(project=><article className="crm-related-project" key={project.id}><div><strong>{project.folio}</strong><span>{crmStages[project.stage]} · {project.revisions} {project.revisions===1?'versión':'versiones'}</span></div><strong>{money(project.amount??0)}</strong>{onPreview&&project.quoteId&&<Button variant="outline" disabled={busy||noteBusy||assigning} onClick={()=>void preview(project.quoteId!)}><FileText size={15}/>Ver cotización</Button>}</article>)}{!related.some(e=>e.kind==='project')&&<p>El cliente todavía no tiene una propuesta guardada.</p>}</section>

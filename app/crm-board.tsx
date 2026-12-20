@@ -1,10 +1,10 @@
 'use client';
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {DropdownMenu as Menu} from 'radix-ui';
-import {Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
+import {ArrowUp,Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
 import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
-import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
+import {STALE_DAYS,WAIT_DAYS,attentionReason,pendingFollowup,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
 import {crmStages,type CrmEntry,type CrmStage} from '@/lib/crm';
 import {channelOf,investment} from '@/lib/crm-intake';
 import {contactSources} from '@/lib/crm-work';
@@ -40,7 +40,7 @@ export function PipelineLegend({groups,signal,onSignal,loading}:{
     <button key={key} type="button" data-signal={key} title={range?label+' · '+range+' sin gestión':label} aria-pressed={signal===key}
      onClick={()=>onSignal(signal===key?'all':key)}>
      {signal===key&&<Check size={15} strokeWidth={3} aria-hidden="true"/>}
-     {label}{range&&<span> {range}</span>} <strong>{loading?'—':groups[key].length}</strong>
+     <b>{key==='all'?<>Todos<span> los colores</span></>:label}</b>{range&&<span> {range}</span>} <strong>{loading?'—':groups[key].length}</strong>
     </button>
    )}
   </div>
@@ -75,6 +75,16 @@ export function NextStep({entry,today}:{entry:CrmEntry;today:string}){
   {alert&&date&&date>today&&<small>Próximo contacto el {shortDate(date)}</small>}
  </span>
 }
+function FollowButton({entry,today,busy,openAction}:Pick<Props,'today'|'busy'|'openAction'>&{entry:CrmEntry}){
+ const kind=pendingFollowup(entry,today)?.kind;
+ const review=kind==='quote'||kind==='email';
+ const label=review?'Revisar':entry.nextContact?'Editar fecha':'Agendar';
+ return <button className="deal-follow-button" disabled={busy}
+  onClick={()=>openAction(entry,review?'timing':'follow')}>
+  <NextStep entry={entry} today={today}/>
+  <b>{label}</b><span className="sr-only"> para {entry.client.details.name}</span>
+ </button>
+}
 export function DealAge({entry,today}:{entry:CrmEntry;today:string}){
  const date=entry.lastQuotedAt??entry.client.created_at;
  if(!date)return null;
@@ -91,7 +101,7 @@ export function DeleteLeadButton({entry,onDelete,busy,compact=false}:{
    onClick={()=>onDelete(entry)}><Archive size={16} aria-hidden="true"/>{!compact&&'Abandonar'}</button>;
 }
 export type CrmPanel='overview'|'messages'|'tasks'|'notes'|'activity';
-export type OpenAction=(entry:CrmEntry,panel:CrmPanel|'follow')=>void;
+export type OpenAction=(entry:CrmEntry,panel:CrmPanel|'follow'|'timing')=>void;
 
 export function ClientAvatar({name}:{name:string}){
  const parts=name.trim().split(/\s+/);
@@ -145,6 +155,8 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
   const pinTitles=()=>{
    if(!rail||!el.clientWidth)return;
    const bounds=el.getBoundingClientRect();
+   const down=bounds.top<0;
+   if(rail.hasAttribute('data-down')!==down)rail.toggleAttribute('data-down',down);
    const offset=mobileLayout.matches?0:Math.max(0,rail.getBoundingClientRect().bottom-bounds.top);
    const value=offset?'translateY('+offset+'px)':'';
    for(const column of el.children){
@@ -208,7 +220,12 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
   :stages.length===1?'1 etapa':`${stages.length} etapas`;
  return <>
   <div className="deal-rail" ref={navigation}>
-   <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} · {stageSummary}</span>
+   <span aria-live="polite">{entries.length} {entries.length===1?'oportunidad':'oportunidades'} · {stageSummary}</span>
+  <button className="rail-top" aria-label="Volver a la búsqueda y los filtros" title="Volver a los filtros" onClick={event=>{
+    const input=board.current?.closest('.crm-sales')?.querySelector<HTMLInputElement>('.deal-tools input');
+    input?.scrollIntoView({block:'center',behavior:'instant'});
+    if(event.detail===0)input?.focus({preventScroll:true});
+   }}><ArrowUp size={17}/><span>Filtros</span></button>
    <div className="rail-desktop">
     <select aria-label="Ir a etapa" value="" onChange={e=>jump(Number(e.target.value))}><option disabled value="">Ir a etapa</option>{columns.map(({key,label,rows},i)=><option key={key} value={i}>{label} ({rows.length})</option>)}</select>
     <button disabled={!edges.prev} aria-label="Etapas anteriores" onClick={()=>shift(-1)}><ChevronLeft size={17}/><span>Anterior</span></button>
@@ -257,8 +274,8 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
         </span>
         {entry.expectedClose&&<span className="deal-place">Cierre previsto el {shortDate(entry.expectedClose)}</span>}
         <DealAge entry={entry} today={today}/><ActivitySignal entry={entry} today={today}/>
-        <NextStep entry={entry} today={today}/>
        </button>
+       {entry.stage!=='accepted'&&entry.stage!=='rejected'&&<FollowButton entry={entry} today={today} busy={busy} openAction={openAction}/>}
        <DealActions entry={entry} openAction={openAction} onDelete={onDelete} busy={busy}/>
        <footer><CrmOwnerBadge client={entry.client}/><ContactLinks entry={entry} compact/>
         {entry.kind==='lead'&&quote&&entry.stage!=='rejected'&&<button disabled={busy||disabled} title={disabled?'Guarda tu borrador antes de cotizar':'Cotizar'} aria-label={'Cotizar para '+contact.name} onClick={()=>quote(entry)}><Plus size={15}/>Cotizar</button>}

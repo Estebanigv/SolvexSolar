@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {groupBySignal,activitySignal,contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
+import {followupGroups,groupBySignal,activitySignal,contactIndicator,daysWithoutChanges,matchesSmartView,sortCrmEntries} from '../lib/crm-views';
 import {newQuote} from '../lib/quote';
 import type {CrmEntry} from '../lib/crm';
 const today='2026-10-26';
@@ -57,3 +57,10 @@ assert.equal(matchesSmartView(waiting,'attention',today),true);
 assert.equal(matchesSmartView({...waiting,lastEmail:{...email,replyOn:today}},'attention',today),false);
 assert.equal(matchesSmartView({...waiting,stage:'accepted'},'attention',today),false);
 assert.equal(matchesSmartView({...base,kind:'project',firstQuotedAt:'2026-10-24T02:00:00Z'},'attention',today),true);
+const unsent={...base,id:'unsent',kind:'project' as const,firstQuotedAt:'2026-10-24T02:00:00Z'};
+const oldLead={...red,id:'missing',nextContact:null};
+const multiple={...waiting,id:'both',nextContact:today};
+const queue=followupGroups([unsent,due,overdue,waiting,oldLead,future,closed,multiple],today);
+assert.deepEqual(queue,{overdue:[overdue],today:[due,multiple],email:[waiting],quote:[unsent],unplanned:[oldLead]});
+assert.deepEqual(Object.values(followupGroups([future,closed,base],today)).flat(),[]);
+assert.equal(followupGroups([{...multiple,nextContact:future.nextContact}],today).email.length,1);

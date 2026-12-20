@@ -24,23 +24,28 @@ export function daysBetween(start:string,end:string){
 export function clientRef(number:number|undefined){
   return number?'CLI-'+String(number).padStart(6,'0'):'';
 }
-export function attentionReason(entry:CrmEntry,today=chileDate()){
+export function pendingFollowup(entry:CrmEntry,today:string){
   if(entry.stage==='rejected'||entry.stage==='accepted')return null;
   const email=entry.lastEmail;
-  if(email&&!email.replyOn){
-    const days=daysBetween(email.sentOn,today);
-    if(days>=WAIT_DAYS)return days+' días sin respuesta registrada al correo';
-  }
   if(entry.nextContact&&entry.nextContact<=today){
     const overdue=daysBetween(entry.nextContact,today);
-    return overdue?'Seguimiento vencido hace '+overdue+' días':'Seguimiento para hoy';
+    return overdue
+      ?{kind:'overdue' as const,reason:'Seguimiento vencido hace '+overdue+(overdue===1?' día':' días')}
+      :{kind:'today' as const,reason:'Seguimiento para hoy'};
+  }
+  if(email&&!email.replyOn){
+    const days=daysBetween(email.sentOn,today);
+    if(days>=WAIT_DAYS)return {kind:'email' as const,reason:days+' días sin respuesta registrada al correo'};
   }
   if(entry.kind==='project'&&!entry.lastSentOn&&entry.firstQuotedAt){
     const days=daysBetween(chileDate(entry.firstQuotedAt),today);
-    if(days>=WAIT_DAYS)return 'Cotización sin envío registrado hace '+days+' días';
+    if(days>=WAIT_DAYS)return {kind:'quote' as const,reason:'Cotización sin envío registrado hace '+days+' días'};
   }
-  if(!entry.nextContact&&daysBetween(chileDate(entry.updatedAt),today)>=STALE_DAYS)return 'Sin próximo contacto programado';
+  if(!entry.nextContact&&daysBetween(chileDate(entry.updatedAt),today)>=STALE_DAYS)return {kind:'unplanned' as const,reason:'Sin próximo contacto programado'};
   return null;
+}
+export function attentionReason(entry:CrmEntry,today=chileDate()){
+  return pendingFollowup(entry,today)?.reason??null;
 }
 export const shortDate=(day:string)=>day.split('-').reverse().join('/');
 const timestampFormat=new Intl.DateTimeFormat('es-CL',{dateStyle:'short',timeStyle:'short',timeZone:'America/Santiago'});

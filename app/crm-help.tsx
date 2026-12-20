@@ -14,8 +14,14 @@ const guide:Record<string,Topic[]>={
    'Si es nuevo, pulsa «Nuevo lead». Un lead es una persona interesada en una propuesta solar.',
    'Abre la tarjeta del cliente para revisar sus datos, cotizar o registrar el próximo contacto.'
   ]},
+  {question:'¿A quién debo contactar primero?',steps:[
+   'En Oportunidades, elige «Pendientes» junto a «Tablero» y «Lista». Se mantienen tu búsqueda y tus filtros. Pulsa «Limpiar filtros» para revisar toda la cartera seleccionada.',
+   'Empieza por «Vencidos» y «Para hoy». Cada oportunidad aparece una sola vez. Pulsa el nombre para ver la ficha o el título del grupo para plegarlo.',
+   'Revisa también los correos y envíos después de '+WAIT_DAYS+' días y los casos sin gestión ni fecha de contacto desde hace '+STALE_DAYS+' días. Registra las respuestas y los envíos solo si ocurrieron.',
+   'Pulsa «Agendar» o «Reprogramar» para fijar la próxima fecha. Para ver tareas, entra en «Agenda y tareas».'
+  ]},
   {question:'¿Cómo cambio la etapa o agendo una llamada?',steps:[
-   'En la tarjeta, pulsa «Acciones» y elige «Etapa y próximo contacto».',
+   'En la tarjeta, pulsa «Agendar» o «Editar fecha». También puedes abrir «Acciones» y elegir «Etapa y próximo contacto».',
    'Selecciona la etapa que corresponda. Para agendar, elige una fecha o pulsa «Mañana».',
    'Pulsa «Guardar cambios». Si la oportunidad está ganada o perdida, revisa el cierre antes de confirmar. Cambiar la etapa no envía mensajes.'
   ]},

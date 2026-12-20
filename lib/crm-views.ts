@@ -1,4 +1,4 @@
-import {attentionReason,STALE_DAYS,WAIT_DAYS} from './crm-pipeline';
+import {attentionReason,pendingFollowup,STALE_DAYS,WAIT_DAYS} from './crm-pipeline';
 import {closedCrmEntry,contactDue,type CrmEntry} from './crm';
 import {chileDate} from './quote-history';
 
@@ -6,6 +6,18 @@ export const smartViews={all:'Toda la cartera',attention:'Requiere atención',du
 export type SmartView=keyof typeof smartViews;
 export const crmSorts={attention:'Prioridad de atención',recent:'Últimos cambios',value:'Mayor monto',closing:'Fecha de cierre'} as const;
 export type CrmSort=keyof typeof crmSorts;
+export const followupLabels={
+ overdue:'Vencidos',today:'Para hoy',email:'Correo sin respuesta',quote:'Envío por verificar',unplanned:'Sin fecha de contacto'
+} as const;
+export type FollowupKind=keyof typeof followupLabels;
+export function followupGroups(entries:CrmEntry[],today:string){
+ const groups:Record<FollowupKind,CrmEntry[]>={overdue:[],today:[],email:[],quote:[],unplanned:[]};
+ for(const entry of entries){
+  const pending=pendingFollowup(entry,today);
+  if(pending)groups[pending.kind].push(entry);
+ }
+ return groups;
+}
 const dayNumber=(day:string)=>Date.parse(day.slice(0,10)+'T12:00:00Z')/86400000;
 export function daysWithoutChanges(entry:CrmEntry,today:string){
  return Math.max(0,Math.floor(dayNumber(today)-dayNumber(chileDate(entry.updatedAt))));
@@ -17,7 +29,7 @@ export function activitySignal(entry:CrmEntry,today:string):{tone:SignalTone;lab
  const days=daysWithoutChanges(entry,today);
  return {
   tone:days>=STALE_DAYS?'red':days>=WAIT_DAYS?'yellow':'green',
-  label:days===0?'0 días sin gestión':days===1?'1 día sin gestión':days+' días sin gestión',
+  label:days===0?'Actividad hoy':days===1?'1 día sin gestión':days+' días sin gestión',
  };
 }
 export function groupBySignal(entries:CrmEntry[],today:string){

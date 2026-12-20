@@ -1,0 +1,132 @@
+/* Acciones de seguimiento en el tablero */
+.crm-sales .deal .deal-follow-button{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;
+ margin:0 10px 10px;padding:8px 9px;min-height:42px;width:calc(100% - 20px);
+ border-radius:8px;color:var(--green);background:#eff7f4;line-height:1.4
+}
+.crm-sales .deal-follow-button:has([data-tone=alert]){background:#fff3e6;color:#874314}
+.crm-sales .deal[data-overdue=true] .deal-follow-button{background:#fff0ee;color:#9f3031}
+.crm-sales .deal .deal-follow-button .deal-next{margin:0;padding:0;background:none;color:inherit;min-width:0;overflow-wrap:anywhere}
+.deal-follow-button b{font-size:13px;flex:none;text-decoration:underline;text-underline-offset:3px}
+.deal-follow-button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.crm-sales .deal .deal-body{padding-bottom:9px}
+.crm-sales .deal .deal-body:focus-visible{outline-offset:-3px}
+.crm-sales .deal-rail .rail-top{display:none}
+.crm-sales .deal-rail[data-down] .rail-top{display:flex;align-items:center;gap:4px;margin-left:auto;color:var(--green);font-weight:700}
+.crm-sales .deal-rail[data-down]{box-shadow:0 2px 6px #163a4612}
+.crm-sales .deal-tools .crm-view b{font-size:13px;background:#dcece7;color:#155b48;border-radius:6px;padding:1px 6px}
+.crm-sales .deal-tools .crm-view button{white-space:nowrap}
+.crm-sales .summary-toggle{display:none}
+.crm-sales .signal-filters button b{font-weight:inherit}
+.crm-sales .signal-filters button b span{font:inherit;color:inherit}
+.crm-sales .deal-tools .deal-filter[aria-expanded=true]{border-color:var(--green);color:var(--green);background:#edf6f2}
+.crm-detail-dialog .followup-history .crm-timing{font-size:14px;gap:6px;margin:10px 0 14px}
+.crm-detail-dialog .followup-history .reply-record{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:#edf7f3;padding:14px;margin-bottom:14px;border-radius:10px}
+.reply-record h4{width:100%;font-weight:750;font-size:15px}
+.crm-detail-dialog .reply-record label{flex:1 1 210px;min-width:0}
+.crm-detail-dialog .reply-record button{background:#106652;color:white;min-height:44px;white-space:normal}
+.crm-detail-dialog .reply-record button:hover{background:#094d40}
+.crm-detail-dialog .followup-history>button{height:auto;min-height:40px;white-space:normal;margin:0 6px 6px 0}
+.crm-sales .applied-filters{display:flex;gap:6px;flex-wrap:wrap;padding:0 var(--gutter) 6px}
+.applied-filters button{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;background:#edf4f8;color:#204a63;border-radius:7px;font-size:14px;min-height:34px;font-weight:650}
+.applied-filters button:hover{background:#dbeaf2}
+
+/* Bandeja diaria */
+.pending-work{padding:18px var(--gutter) 22px;background:#f2f7f7;font-size:14px;line-height:1.45}
+.pending-work h2{font-size:20px;font-weight:800;letter-spacing:-.025em}
+.pending-work header p{color:var(--muted);margin-top:2px}
+.pending-work details{margin-top:14px;border-radius:12px;border:1px solid #d5e3e6;overflow:clip;background:white;--accent:#156453}
+.pending-work [data-kind=overdue]{--accent:#a43732}
+.pending-work [data-kind=today]{--accent:#955008}
+.pending-work [data-kind=email],.pending-work [data-kind=quote]{--accent:#2c628c}
+.pending-work summary{
+ display:flex;align-items:center;gap:9px;padding:12px 16px;list-style:none;cursor:pointer;
+ color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,white);font-size:16px;font-weight:800
+}
+.pending-work summary::-webkit-details-marker{display:none}
+.pending-work summary strong{background:white;font-size:14px;padding:1px 8px;border-radius:7px}
+.pending-work summary svg:last-child{margin-left:auto}
+.pending-work details[open] summary svg:last-child{transform:rotate(180deg)}
+.pending-work summary:hover{background:color-mix(in srgb,var(--accent) 10%,white)}
+.pending-row{
+ display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.25fr) auto;
+ gap:12px 18px;align-items:center;padding:14px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere
+}
+.pending-row:is(:hover,:focus-within){background:#f8fbfa}
+.pending-person,.pending-tools,.pending-action{display:flex;align-items:center;gap:10px}
+.pending-person{text-align:left;min-width:0}
+.pending-person strong{display:block;font-size:16px;letter-spacing:-.01em}
+.pending-person:hover strong{text-decoration:underline;text-underline-offset:3px}
+.pending-person small{font-size:13px;color:var(--muted)}
+.pending-stage{display:grid;justify-items:start;gap:4px;font-weight:700}
+.pending-stage .crm-owner-badge{background:none;color:var(--muted);font-size:13px;padding:0;border:none;text-align:left}
+.pending-why .deal-next{color:var(--ink);background:none;padding:0;margin:0;font-size:14px;display:block}
+.pending-why .deal-next svg{display:none}
+.pending-why .deal-next small{display:block;font-size:13px;color:var(--muted)}
+.crm-sales .pending-why .activity-signal{margin-top:4px;font-size:13px}
+.pending-tools{gap:8px;justify-content:end}
+.pending-tools .deal-links a{width:36px;height:36px;border:1px solid var(--line)}
+.crm-sales .pending-action{
+ display:inline-flex;justify-content:center;min-height:38px;padding:7px 14px;font-weight:700;
+ font-size:14px;background:var(--green);border-radius:8px;color:white
+}
+.crm-sales .pending-action:hover{background:#084d40}
+.crm-sales .pending-tools .deal-menu-trigger{height:38px}
+@container cartera (max-width:1160px){
+ .pending-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr)}
+ .pending-tools{grid-column:1/-1;justify-content:start}
+ .pending-tools .deal-links{margin-right:auto;gap:6px}
+}
+@container cartera (max-width:940px){
+ .deal-rail .rail-top span{display:none}
+ .crm-sales .deal-rail{gap:8px}
+ .crm-sales .deal-tools .crm-view button{padding-inline:9px}
+ .crm-sales .deal-tools .crm-view button span{display:inline}
+}
+@container cartera (max-width:740px){
+ .crm-sales:not([data-compact=true]) .summary-toggle{display:flex;align-items:center;gap:7px;padding:8px var(--gutter);width:100%;min-height:44px;color:var(--ink);font-size:14px;font-weight:750;background:#f6fafa;border-block:1px solid var(--line)}
+ .crm-sales .summary-toggle svg{flex:none;color:var(--green)}
+ .crm-sales .summary-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+ .crm-sales .summary-toggle span{margin-left:auto;color:#365765;font-weight:600;font-size:13px;text-align:right}
+ .crm-sales .deal-summary[data-open=false]{display:none}
+ .crm-sales .deal-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px var(--gutter)}
+ .crm-sales .deal-tools .crm-view{grid-column:1/-1;width:100%;gap:3px}
+ .crm-sales .deal-tools .crm-view button{flex:1 1 auto;gap:5px;justify-content:center;padding:5px;min-height:38px}
+ .crm-sales .deal-tools .crm-view button span{font-size:14px;font-weight:650}
+ .crm-sales .deal-tools .crm-view button[aria-pressed=true]{color:var(--green)}
+ .crm-sales .deal-tools .deal-filter{min-height:42px;font-size:14px;gap:5px}
+ .crm-sales .deal-tools .crm-search input{padding:0}
+ .pending-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:14px;gap:10px}
+ .pending-person,.pending-tools,.pending-why{grid-column:1/-1}
+ .pending-stage{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px}
+ .pending-tools{flex-wrap:wrap}
+ .pending-tools .deal-links a,.crm-sales .pending-tools button{min-height:42px;min-width:42px}
+}
+@container cartera (max-width:600px){
+ .crm-sales .deal-rail .rail-top{justify-content:center;flex:none}
+ .crm-sales .pipeline-shortcuts .pipeline-legend{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px var(--gutter)}
+ .crm-sales .pipeline-shortcuts .signal-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .crm-sales .signal-filters>span{display:none}
+ .crm-sales .pipeline-shortcuts .signal-filters button{
+  display:flex;flex-wrap:wrap;justify-self:stretch;align-content:center;
+  border-radius:9px;width:auto;min-height:54px;gap:2px 4px;padding:4px 0
+ }
+ .crm-sales .signal-filters button b{order:-1;width:100%;font-size:clamp(11px,3.35cqw,14px)}
+ .crm-sales .signal-filters button strong{background:transparent;font-size:14px;padding:0}
+ .crm-sales .pipeline-legend summary{min-height:32px}
+ .crm-sales .deal-summary button{padding-block:5px}
+ .crm-sales .web-inbox-alert{padding-block:9px}
+ .pending-work{padding-top:12px}
+ .pending-work h2{font-size:18px}
+ .pending-work summary{padding:10px 12px;font-size:15px}
+ .pending-tools .deal-links:not(:empty){flex-basis:100%}
+ .pending-tools .deal-links a{flex:1}
+ .pending-tools .pending-action{flex:1}
+}
+@container cartera (max-width:385px){
+ .crm-sales .summary-toggle svg:first-child{display:none}
+ .crm-sales .deal-tools .crm-view svg{display:none}
+ .crm-sales .deal-tools .crm-view button span{font-size:13px}
+ .crm-sales .web-inbox-alert{gap:4px}
+ .crm-sales .web-inbox-alert span{gap:2px}
+}
