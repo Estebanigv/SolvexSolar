@@ -11,7 +11,8 @@ import {money,type SavedQuote} from '@/lib/quote';
 import type {ClientRecord} from './clients';
 import type {CrmSource} from './crm';
 import {CrmContactProfile} from './crm-contact-profile';
-import {ContactLinks} from './crm-board';
+import {chileDate} from '@/lib/quote-history';
+import {ClientAvatar,ContactLinks,type CrmPanel} from './crm-board';
 import {SolarInfo} from './crm-intake';
 import {channelOf} from '@/lib/crm-intake';
 import {CrmTasks} from './crm-tasks';
@@ -20,9 +21,59 @@ import {CrmReassign} from './crm-reassign';
 import {CrmActivity} from './crm-activity';
 import {CrmOwnershipNotice} from './crm-ownership';
 
-export function CrmDetail({entry,related,onActivity,source,onClose,onSave,onQuote,onPreview,onProfile,onAssigned,onProgress,onLogistics,onDelete,quoteDisabled,currentUserId=''}:{onActivity:(id:string,at:string)=>void;onDelete?:()=>void;currentUserId?:string;entry:CrmEntry;related:CrmEntry[];source:CrmSource;onClose:()=>void;onSave:(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields)=>Promise<void>;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onProfile:(profile:ContactProfile)=>void;onAssigned:()=>Promise<void>;onProgress:()=>Promise<void>;onLogistics:()=>void;quoteDisabled:boolean}){
+function FollowFields({stage,date,setStage,setDate,busy}:{
+ stage:CrmStage;date:string;setStage:(s:CrmStage)=>void;setDate:(d:string)=>void;busy:boolean
+}){
+ const today=chileDate();
+ return <>
+  <label>Etapa<select value={stage} disabled={busy} onChange={e=>setStage(e.target.value as CrmStage)}>{stageKeys.map(s=><option key={s} value={s}>{crmStages[s]}</option>)}</select></label>
+  <div className="contact-date">
+   <label>Próximo contacto<input type="date" disabled={busy} value={date} onChange={e=>setDate(e.target.value)}/></label>
+   <div className="date-choices" role="group" aria-label="Fechas rápidas">
+    {([['Hoy',0],['Mañana',1],['+7 días',7]] as const).map(([label,days])=>{
+     const day=new Date(today+'T00:00:00Z');
+     day.setUTCDate(day.getUTCDate()+days);
+     const value=day.toISOString().slice(0,10);
+     return <button type="button" key={label} disabled={busy} aria-pressed={date===value} onClick={()=>setDate(value)}>{label}</button>
+    })}
+   </div>
+  </div>
+ </>
+}
+
+type SaveFollow=(entry:CrmEntry,stage:CrmStage,date:string|null,fields?:ClosingFields)=>Promise<void>;
+export function QuickFollow({entry,currentUserId,onClose,onSave}:{
+ entry:CrmEntry;currentUserId:string;onClose:()=>void;onSave:SaveFollow
+}){
+ const [stage,setStage]=useState(entry.stage),[date,setDate]=useState(entry.nextContact??'');
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function submit(){
+  setBusy(true);setError('');
+  try{
+   await onSave(entry,stage,date||null,{expected_close:entry.expectedClose??null,lost_reason:entry.lostReason??null});
+   onClose();
+  }catch(e){setError((e as Error).message);setBusy(false)}
+ }
+ const closing=(stage==='accepted'||stage==='rejected')&&stage!==entry.stage;
+ return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose()}}>
+  <DialogContent className="quick-follow">
+   <DialogHeader><DialogTitle>Etapa y próximo contacto</DialogTitle>
+    <DialogDescription>{entry.client.details.name} · {entry.folio??'Lead sin cotización'}</DialogDescription>
+   </DialogHeader>
+   <CrmOwnershipNotice client={entry.client} currentUserId={currentUserId}/>
+   <form className="crm-form" onSubmit={e=>{e.preventDefault();void submit()}}>
+    <FollowFields {...{stage,date,setStage,setDate,busy}}/>
+    {error&&<p role="alert" className="crm-error">{error}</p>}
+    <footer><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
+     <Button type="submit" disabled={busy||stage===entry.stage&&date===(entry.nextContact??'')}>{busy?'Guardando…':closing?'Revisar cierre':'Guardar cambios'}</Button></footer>
+   </form>
+  </DialogContent>
+ </Dialog>
+}
+
+export function CrmDetail({initialPanel='overview',entry,related,onActivity,source,onClose,onSave,onQuote,onPreview,onProfile,onAssigned,onProgress,onLogistics,onDelete,quoteDisabled,currentUserId=''}:{initialPanel?:CrmPanel;onActivity:(id:string,at:string)=>void;onDelete?:()=>void;currentUserId?:string;entry:CrmEntry;related:CrmEntry[];source:CrmSource;onClose:()=>void;onSave:(entry:CrmEntry,stage:CrmStage,date:string|null,closing?:ClosingFields)=>Promise<void>;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onProfile:(profile:ContactProfile)=>void;onAssigned:()=>Promise<void>;onProgress:()=>Promise<void>;onLogistics:()=>void;quoteDisabled:boolean}){
  const [assigning,setAssigning]=useState(false);
- const [panel,setPanel]=useState<'overview'|'messages'|'tasks'|'notes'|'activity'>('overview');
+ const [panel,setPanel]=useState<CrmPanel>(initialPanel);
  const [stage,setStage]=useState(entry.stage),[date,setDate]=useState(entry.nextContact??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [expectedClose,setExpectedClose]=useState(entry.expectedClose??''),[lostReason,setLostReason]=useState(entry.lostReason??'');
  const [notes,setNotes]=useState<CrmNote[]>([]),[total,setTotal]=useState(0),[note,setNote]=useState(''),[noteLoading,setNoteLoading]=useState(true),[noteBusy,setNoteBusy]=useState(false),[noteError,setNoteError]=useState('');
@@ -33,7 +84,9 @@ export function CrmDetail({entry,related,onActivity,source,onClose,onSave,onQuot
  async function moreNotes(reset=false){setNoteLoading(true);setNoteError('');try{const result=await source.notes(entry.client.id,reset?0:notes.length);setNotes(rows=>reset?result.notes:[...rows,...result.notes.filter(n=>!rows.some(r=>r.id===n.id))]);setTotal(result.total)}catch(e){setNoteError((e as Error).message)}finally{setNoteLoading(false)}}
  async function preview(id:string){if(!onPreview)return;setBusy(true);setError('');try{onPreview(await source.quote(id));onClose()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  return <Dialog open onOpenChange={open=>{if(!open&&!busy&&!noteBusy&&!assigning)onClose()}}><DialogContent className="crm-detail-dialog">
-  <DialogHeader><DialogTitle>{customer.name}</DialogTitle><DialogDescription>{entry.folio??'Lead sin cotización'} · {customer.commune||'Comuna por completar'}</DialogDescription></DialogHeader>
+  <DialogHeader className="profile-heading"><ClientAvatar name={customer.name}/><div><DialogTitle>{customer.name}</DialogTitle><DialogDescription>{entry.folio??'Lead sin cotización'} · {customer.commune||'Comuna por completar'}</DialogDescription></div>
+   <div className="profile-value"><span>{crmStages[entry.stage]}</span>{entry.amount!==null&&<strong>{money(entry.amount)}</strong>}</div>
+  </DialogHeader>
   <CrmOwnershipNotice client={entry.client} currentUserId={currentUserId}/>
   <div className="crm-profile-layout"><aside className="crm-profile-sidebar">
    <section className="crm-detail-section"><h3>Contacto</h3><p>{customer.email||'Sin correo electrónico'}</p><p>{customer.phone||'Sin teléfono'}</p><p>{customer.address||'Dirección por completar'}</p><ContactLinks entry={entry}/><div className="deal-quote">{onQuote&&<Button disabled={busy||noteBusy||assigning||quoteDisabled} onClick={()=>{onQuote(entry.client);onClose()}}><Plus size={16}/>{entry.kind==='lead'?'Cotizar':'Cotizar otro proyecto'}</Button>}{quoteDisabled&&<p className="crm-field-help">Termina o guarda el borrador actual antes de iniciar otra cotización.</p>}</div></section>
@@ -46,7 +99,7 @@ export function CrmDetail({entry,related,onActivity,source,onClose,onSave,onQuot
    <nav className="crm-detail-tabs" aria-label="Ficha del cliente">{([['overview','Seguimiento'],['messages','Mensajes'],['tasks','Tareas'],['notes','Notas'],['activity','Actividad']] as const).map(([id,label])=><button key={id} aria-current={panel===id?'page':undefined} onClick={()=>setPanel(id)}>{label}{id==='notes'&&<span>{total}</span>}</button>)}</nav>
    {error&&<p className="crm-error" role="alert">{error}</p>}
    {panel==='overview'&&<>
-    <form className="crm-detail-section crm-form deal-follow" onSubmit={e=>{e.preventDefault();void save()}}><h3>Seguimiento de {entry.folio??'este lead'}</h3><label>Etapa<select value={stage} disabled={busy} onChange={e=>setStage(e.target.value as CrmStage)}>{stageKeys.map(s=><option key={s} value={s}>{crmStages[s]}</option>)}</select></label><label>Próximo contacto<input type="date" disabled={busy} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Fecha estimada de cierre<input type="date" disabled={busy} value={expectedClose} onChange={e=>setExpectedClose(e.target.value)}/></label>{(stage==='rejected'||!!lostReason)&&<label>Motivo de pérdida<textarea rows={3} maxLength={500} disabled={busy} value={lostReason} onChange={e=>setLostReason(e.target.value)} placeholder="Ej.: presupuesto, factibilidad o proyecto postergado"/><span className="crm-field-help">Puedes editar el motivo al reabrir la oportunidad.</span></label>}<p className="crm-field-help">Puedes elegir cualquier etapa. El cambio conserva las cotizaciones y su historial de envíos.</p><Button disabled={busy||noteBusy||assigning} type="submit"><Check size={16}/>{busy?'Guardando…':'Guardar seguimiento'}</Button></form>
+    <form className="crm-detail-section crm-form deal-follow" onSubmit={e=>{e.preventDefault();void save()}}><h3>Seguimiento de {entry.folio??'este lead'}</h3><FollowFields {...{stage,date,setStage,setDate,busy}}/><label>Fecha estimada de cierre<input type="date" disabled={busy} value={expectedClose} onChange={e=>setExpectedClose(e.target.value)}/></label>{(stage==='rejected'||!!lostReason)&&<label>Motivo de pérdida<textarea rows={3} maxLength={500} disabled={busy} value={lostReason} onChange={e=>setLostReason(e.target.value)} placeholder="Ej.: presupuesto, factibilidad o proyecto postergado"/><span className="crm-field-help">Puedes editar el motivo al reabrir la oportunidad.</span></label>}<p className="crm-field-help">Puedes elegir cualquier etapa. El cambio conserva las cotizaciones y su historial de envíos.</p><Button disabled={busy||noteBusy||assigning} type="submit"><Check size={16}/>{busy?'Guardando…':'Guardar seguimiento'}</Button></form>
     <section className="crm-detail-section"><h3>Tiempo y seguimiento</h3><TimingSummary entry={entry} detail/><SendFollowup entry={entry} source={source} onSaved={onProgress}/><EmailFollowup entry={entry} source={source} onSaved={onProgress}/>{(entry.stage==='visit'||entry.stage==='accepted')&&<Button variant="outline" onClick={onLogistics}>Abrir Logística CRM</Button>}</section>
 
     {entry.intake?.map(item=><SolarInfo key={item.id} item={item}/>)}

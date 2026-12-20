@@ -1,7 +1,7 @@
 'use client';
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowUpRight,CalendarDays,SlidersHorizontal,TrendingUp,Wallet,Trophy,LayoutGrid,List,Plus,RefreshCw,Search,Archive,RotateCcw,Users} from 'lucide-react';
+import {Maximize2,Minimize2,ArrowLeft,X,Columns3,Inbox,ClipboardCheck,MessagesSquare,CalendarCheck,Truck,ArrowUpRight,CalendarDays,SlidersHorizontal,TrendingUp,Wallet,Trophy,LayoutGrid,List,Plus,RefreshCw,Search,Archive,RotateCcw,Users} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {toast} from 'sonner';
 import {crmOwnershipNotice} from '@/lib/crm-ownership';
@@ -10,7 +10,8 @@ import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@
 import {withClientActivity,crmStages,closedCrmEntry,contactDue,filterCrmEntries,findCrmTarget,type ArchivedProject,type CrmClient,type CrmTarget,type CrmEntry,type CrmStage,type CrmNote} from '@/lib/crm';
 import {CrmTasks} from './crm-tasks';
 import {Conversations} from './crm-conversations';
-import {CrmDetail} from './crm-detail';
+import {CrmDetail,QuickFollow} from './crm-detail';
+import {CrmHelp} from './crm-help';
 import {CrmSmartViews} from './crm-smart-views';
 import {groupBySignal,type SignalFilter,crmSorts,matchesSmartView,sortCrmEntries,type SmartView,type CrmSort} from '@/lib/crm-views';
 import {contactSources,priorities,type CrmWorkSource} from '@/lib/crm-work';
@@ -20,13 +21,16 @@ import type {ClientRecord} from './clients';
 import type {ClosingFields} from '@/lib/followup';
 import type {CrmTeamMember,CrmAssignment} from '@/lib/crm-assignment';
 import {CrmLogistics} from './crm-logistics';
-import {PipelineLegend,ActivitySignal,DealBoard,DealAge,NextStep,DeleteLeadButton} from './crm-board';
+import {DealActions,type CrmPanel,type OpenAction,PipelineLegend,ActivitySignal,DealBoard,DealAge,NextStep,DeleteLeadButton} from './crm-board';
 import {clientRef,type PlanInput,type WorkPlan,type SentEmail} from '@/lib/crm-pipeline';
 import {QuoteReviews,type ReviewItem} from './crm-quote-reviews';
 import {CrmIntake} from './crm-intake';
 import {channelOf,fromWebsite,type Intake} from '@/lib/crm-intake';
 import './crm.css';
 import './crm-sales.css';
+import './crm-experience.css';
+
+const areaIcons={opportunities:Columns3,intake:Inbox,reviews:ClipboardCheck,conversations:MessagesSquare,tasks:CalendarCheck,contacts:Users,logistics:Truck};
 
 export type CrmSource=CrmWorkSource&{
   archive?:boolean;
@@ -87,7 +91,7 @@ const source:CrmSource={
 };
 
 
-export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quoteDisabled=false,visible=true,openRequest,onPanelChange}:{onPanelChange?:(logistics:boolean)=>void;dataSource?:CrmSource;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onChange?:()=>void;quoteDisabled?:boolean;visible?:boolean;openRequest?:(CrmTarget&{token:number})|null}){
+export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quoteDisabled=false,visible=true,openRequest,onPanelChange,onReturn}:{onReturn?:()=>void;onPanelChange?:(logistics:boolean)=>void;dataSource?:CrmSource;onQuote?:(client:ClientRecord)=>void;onPreview?:(quote:SavedQuote)=>void;onChange?:()=>void;quoteDisabled?:boolean;visible?:boolean;openRequest?:(CrmTarget&{token:number})|null}){
   const [entries,setEntries]=useState<CrmEntry[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [canViewAll,setCanViewAll]=useState(false),[owner,setOwner]=useState(''),[currentUserId,setCurrentUserId]=useState('');
   const [canTrashLeads,setCanTrashLeads]=useState(false),[deleting,setDeleting]=useState<CrmEntry|null>(null);
@@ -107,9 +111,27 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [smartView,setSmartView]=useState<SmartView>('all'),[sort,setSort]=useState<CrmSort>('attention');
   const [signal,setSignal]=useState<SignalFilter>('all');
   const [filtersOpen,setFiltersOpen]=useState(false);
+  const [compact,setCompact]=useState(false);
   const [kind,setKind]=useState<'all'|'lead'|'project'>('all'),[hideEmpty,setHideEmpty]=useState(false);
   const [closing,setClosing]=useState<{entry:CrmEntry;stage:'accepted'|'rejected'}|null>(null);
   const [selected,setSelected]=useState<CrmEntry|null>(null),[creating,setCreating]=useState(false),[busy,setBusy]=useState(false),[dragId,setDragId]=useState<string|null>(null);
+  const [quick,setQuick]=useState<CrmEntry|null>(null);
+  const [initialPanel,setInitialPanel]=useState<CrmPanel>('overview');
+  const openAction:OpenAction=(entry,panel)=>{
+    if(panel==='follow'){setQuick(entry);return}
+    setInitialPanel(panel);setSelected(entry);
+  };
+  const searchInput=useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    if(!visible)return;
+    function shortcut(e:KeyboardEvent){
+      if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||!searchInput.current)return;
+      if(document.querySelector('[role="dialog"],[role="menu"]')||(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]')))return;
+      e.preventDefault();searchInput.current.select();
+    }
+    document.addEventListener('keydown',shortcut);
+    return ()=>document.removeEventListener('keydown',shortcut);
+  },[visible]);
   const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await dataSource.load();setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);setAbandoned(result.abandoned??[]);setArchivedProjects(result.archivedProjects??[]);setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);setCurrentUserId(result.currentUserId??'');return true}catch(e){setError((e as Error).message);return false}finally{setLoading(false)}},[dataSource]);
   const waitingWeb=pendingIntake.filter(fromWebsite).length;
   const observed=pendingIntake.filter(r=>r.chat_observer_id===currentUserId).length;
@@ -149,7 +171,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
         openedRequest.current=openRequest.token;setInactive(false);
         const target=findCrmTarget(r.entries,openRequest);
         if(openRequest.pending){setSignal('all');setOwner(r.currentUserId??'');setSmartView('attention')}
-        setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
+        setInitialPanel('overview');setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
         setNotice(target||openRequest.pending||openRequest.area?'': 'Esta oportunidad no está disponible en tu cartera. Puede estar en Abandonados, marcada como prueba o fuera de tus permisos.');
       }
     }).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});
@@ -165,13 +187,14 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   function registerActivity(client_id:string,last_activity_at:string){
     setEntries(rows=>withClientActivity(rows,[{client_id,last_activity_at}]));
   }
-  const baseFiltered=useMemo(()=>filterCrmEntries(entries,search,canViewAll?owner:'',false,today).filter(e=>(kind==='all'||e.kind===kind)&&(!originFilter||channelOf(e)===originFilter)&&(!priorityFilter||(e.contactProfile?.priority??'normal')===priorityFilter)&&(statusFilter==='all'||statusFilter==='open'&&!closedCrmEntry(e)||e.stage===statusFilter)),[entries,search,canViewAll,owner,today,kind,originFilter,priorityFilter,statusFilter]);
+  const scope=useMemo(()=>filterCrmEntries(entries,search,canViewAll?owner:'',false,today).filter(e=>(kind==='all'||e.kind===kind)&&(!originFilter||channelOf(e)===originFilter)&&(!priorityFilter||(e.contactProfile?.priority??'normal')===priorityFilter)),[entries,search,canViewAll,owner,today,kind,originFilter,priorityFilter]);
+  const baseFiltered=useMemo(()=>scope.filter(e=>statusFilter==='all'||statusFilter==='open'&&!closedCrmEntry(e)||e.stage===statusFilter),[scope,statusFilter]);
   const signalGroups=useMemo(()=>groupBySignal(baseFiltered,today),[baseFiltered,today]);
   const byColor=signalGroups[signal];
   const viewGroups=useMemo(()=>smartView==='all'?signalGroups:groupBySignal(baseFiltered.filter(e=>matchesSmartView(e,smartView,today)),today),[baseFiltered,smartView,today,signalGroups]);
   const filtered=useMemo(()=>sortCrmEntries(viewGroups[signal],sort,today),[viewGroups,signal,sort,today]);
   const visibleStages=Object.entries(crmStages).filter(([stage])=>
-    (!hideEmpty&&signal==='all'&&smartView==='all'&&!search.trim())||filtered.some(e=>e.stage===stage));
+    (!hideEmpty&&statusFilter==='all'&&signal==='all'&&smartView==='all'&&!search.trim())||filtered.some(e=>e.stage===stage));
   function resetFilters(preserveOwner=false){setSearch('');if(!preserveOwner)setOwner('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(false);setSort('attention')}
   const extraCount=[originFilter,priorityFilter,statusFilter!=='all',kind!=='all',hideEmpty,sort!=='attention'].filter(Boolean).length;
   const hasFilters=!!search||!!extraCount||smartView!=='all'||signal!=='all';
@@ -183,7 +206,11 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     ...archivedProjects.map(project=>({client:project.client,project,date:project.archivedAt})),
   ].filter(row=>!canViewAll||!owner||row.client.owner_id===owner);
   const showArchived=area==='opportunities'&&canTrashLeads&&inactive;
-  const active=filtered.filter(e=>!closedCrmEntry(e)),pending=byColor.filter(e=>contactDue(e,today));
+  const active=scope.filter(e=>!closedCrmEntry(e)),pending=scope.filter(e=>contactDue(e,today));
+  const firstLoad=loading&&!entries.length;
+  function showMetric(status:string,view:SmartView='all'){
+    setStatusFilter(status);setSignal('all');setSmartView(view);
+  }
   const requestDelete=canTrashLeads&&dataSource.move?setDeleting:undefined;
   function canTrash(entry:CrmEntry){return !!requestDelete&&(entry.kind==='lead'||!!dataSource.projectArchive)}
   async function restoreLead({client,project}:ArchiveRow){
@@ -208,7 +235,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       undo.project={...entry,archivedAt:result.archivedAt};
       undo.date=result.archivedAt;
     }else await dataSource.move(entry.client,'trash');
-    setEntries(rows=>rows.filter(row=>row.id!==entry.id));setSelected(null);setDeleting(null);
+    setEntries(rows=>rows.filter(row=>row.id!==entry.id));setInitialPanel('overview');setSelected(null);setDeleting(null);
     setNotice((entry.folio??entry.client.details.name)+' pasó a Abandonados. Puedes reactivarlo desde Oportunidades.');
     toast.success(undo.project?'Proyecto marcado como abandonado.':'Ficha marcada como abandonada.',{
       id:'crm-activity-'+entry.id,duration:10000,action:{label:'Deshacer',onClick:()=>void restoreLead(undo)}
@@ -235,8 +262,11 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     if(stage==='accepted'||stage==='rejected'){setClosing({entry,stage});return}
     setBusy(true);setError('');try{await save(entry,stage,entry.nextContact)}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  return <section className="crm-workspace crm-sales" aria-label="CRM comercial">
+  return <section className="crm-workspace crm-sales" data-visible={visible} data-compact={compact&&area==='opportunities'&&!showArchived} aria-label="CRM comercial">
     <div className="crm-command">
+     <div className="crm-title"><h1>{area==='logistics'?'Logística CRM':'CRM comercial'}</h1>
+     <CrmHelp area={area} sections={navigation} canArchive={canTrashLeads} onNavigate={id=>{setCompact(false);switchArea(id)}}/></div>
+     {onReturn&&<button className="crm-return" onClick={onReturn}><ArrowLeft size={15}/><span>Volver al cotizador</span><b>Cotizador</b></button>}
      {canViewAll?<div className="team-select">
       <select aria-label="Responsable" value={owner} onChange={e=>setOwner(e.target.value)}>
        <option value="">Todo el equipo</option>
@@ -245,7 +275,15 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       </select>
       <button aria-pressed={!!currentUserId&&owner===currentUserId} disabled={!currentUserId} onClick={()=>setOwner(owner===currentUserId?'':currentUserId)}>Mis leads</button>
      </div>:<strong>Mi cartera</strong>}
-     <div className="crm-actions"><Button variant="outline" title="Actualizar" disabled={loading||busy} aria-label="Actualizar CRM" onClick={()=>void load()}><RefreshCw className={loading?"svx-spin":undefined} size={16}/></Button><Button className="crm-create" onClick={()=>setCreating(true)}><Plus size={17}/>Nuevo lead</Button></div>
+     {area==='opportunities'&&canTrashLeads&&<div className="crm-status-switch" role="group" aria-label="Estado de la cartera">
+      <button aria-pressed={!inactive} onClick={()=>{setInactive(false);setNotice('')}}>Activos <span>{entries.filter(e=>!owner||e.client.owner_id===owner).length}</span></button>
+      <button aria-pressed={inactive} onClick={()=>{setInactive(true);setNotice('')}}><Archive size={15}/>Abandonados <span>{archived.length}</span></button>
+     </div>}
+     <div className="crm-actions">
+      {area==='opportunities'&&!showArchived&&<button className="crm-compact" type="button" aria-label="Vista compacta" aria-pressed={compact} title={compact?'Mostrar resumen y navegación':'Vista compacta'} onClick={()=>setCompact(v=>!v)}>
+       {compact?<Minimize2 size={16}/>:<Maximize2 size={16}/>}{compact?'Expandir':'Compactar'}
+      </button>}
+      <Button variant="outline" title="Actualizar" disabled={loading||busy} aria-label="Actualizar CRM" onClick={()=>void load()}><RefreshCw className={loading?"svx-spin":undefined} size={16}/></Button><Button className="crm-create" onClick={()=>setCreating(true)}><Plus size={17}/>Nuevo lead</Button></div>
     </div>
     <div className="mobile-areas">
       <select aria-label="Sección del CRM" value={area} onChange={event=>switchArea(event.target.value as Area)}>
@@ -253,46 +291,43 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       </select>
       {pendingIntake.length>0&&area!=='intake'&&<button onClick={()=>switchArea('intake')}>{pendingLabel}</button>}
     </div>
-    <nav className="crm-area-nav" aria-label="Secciones del CRM">{navigation.map(([id,label])=><button key={id} aria-current={area===id?'page':undefined} onClick={()=>switchArea(id)}>{label}{id==='reviews'&&<span data-review-count>{pendingQuotes}</span>}{id==='intake'&&pendingIntake.length>0&&<span>{pendingLabel}</span>}{id==='contacts'&&<span>{clients.length}</span>}</button>)}</nav>
+    <nav className="crm-area-nav" aria-label="Secciones del CRM">{navigation.map(([id,label])=>{const Icon=areaIcons[id];return <button key={id} aria-current={area===id?'page':undefined} onClick={()=>switchArea(id)}><Icon size={16}/>{label}{id==='reviews'&&<span data-review-count>{pendingQuotes}</span>}{id==='intake'&&pendingIntake.length>0&&<span>{pendingLabel}</span>}{id==='contacts'&&<span>{clients.length}</span>}</button>})}</nav>
     {waitingWeb>0&&area!=='intake'&&<button className="web-inbox-alert" onClick={()=>switchArea('intake')}><strong>{waitingWeb===1?'1 solicitud web pendiente':waitingWeb+' solicitudes web pendientes'}</strong><span>Revisar y asignar <ArrowUpRight size={16}/></span></button>}
     {error&&<div className="crm-feedback crm-error" role="alert">{error}<Button variant="outline" disabled={loading} onClick={()=>void load()}>Actualizar</Button></div>}
-    {notice&&<p className="crm-feedback" role="status">{notice}</p>}
-    {loading&&area!=='opportunities'&&<div className="svx-progress" role="status" aria-label="Actualizando cartera"/>}
-    {area==='opportunities'&&canTrashLeads&&<div className="crm-status-switch" role="group" aria-label="Estado de la cartera">
-      <button aria-pressed={!inactive} onClick={()=>{setInactive(false);setNotice('')}}>Activos <span>{entries.filter(e=>!owner||e.client.owner_id===owner).length}</span></button>
-      <button aria-pressed={inactive} onClick={()=>{setInactive(true);setNotice('')}}><Archive size={15}/>Abandonados <span>{archived.length}</span></button>
-    </div>}
+    {notice&&<p className="crm-feedback" role="status">{notice}<button type="button" aria-label="Cerrar aviso" onClick={()=>setNotice('')}><X size={16}/></button></p>}
+    {loading&&(!firstLoad||area!=='opportunities'||showArchived)&&<div className="svx-progress" role="status" aria-label="Actualizando cartera"/>}
     {showArchived?<AbandonedClients rows={archived} busy={loading||busy} onRestore={restoreLead}/>:area==='reviews'?pendingQuotes===null?<p className="crm-feedback">La bandeja no está disponible.</p>:<QuoteReviews key={currentUserId} entries={entries} count={pendingQuotes} owner={owner} source={dataSource} onOpen={setSelected} onPreview={onPreview} refresh={load}/>:area==='conversations'?<Conversations key={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} archive={!!dataSource.archive} onOpen={setSelected}/>:area==='intake'?<CrmIntake key={currentUserId} reviewer={currentUserId} entries={entries.filter(e=>!owner||e.client.owner_id===owner)} pending={pendingIntake} source={dataSource} onOpen={setSelected} refresh={load} allClients={entries.map(e=>e.client)}/>:area==='logistics'?<CrmLogistics entries={entries.filter(e=>!owner||e.client.owner_id===owner)} plans={plans} source={dataSource} onSaved={load}/>:area==='tasks'?<CrmTasks onActivity={registerActivity} source={dataSource} clients={clients} currentUserId={currentUserId} scopeOwnerId={canViewAll?owner:currentUserId}/>:area==='contacts'?<div className="crm-contacts"><div className="crm-controls"><label className="crm-search"><Search size={18}/><input aria-label="Buscar contactos del CRM" placeholder="Nombre, correo, comuna o etiqueta…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div><div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Responsable</th><th>Correo y teléfono</th><th>Origen</th><th>Etiquetas</th><th>Proyectos</th></tr></thead><tbody>{contacts.map(entry=><tr key={entry.client.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><small>{clientRef(entry.client.crm_number)} · {entry.client.details.commune||'Comuna pendiente'}</small>{entry.kind==='lead'&&<DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/>}</td><td><CrmOwnerBadge client={entry.client}/></td><td>{entry.client.details.email||'Sin correo'}<small>{entry.client.details.phone||'Sin teléfono'}</small></td><td>{contactSources[channelOf(entry)]}</td><td>{entry.contactProfile?.tags.join(', ')||'Sin etiquetas'}</td><td>{entries.filter(e=>e.client.id===entry.client.id&&e.kind==='project').length}</td></tr>)}</tbody></table></div>{!contacts.length&&<p className="crm-empty">{loading?'Cargando contactos…':clients.length?'No hay contactos que coincidan con la búsqueda.':'Crea tu primer lead para comenzar la cartera.'}</p>}</div>:<>
-    <div className="deal-summary" aria-label="Resumen de la vista filtrada">
-     <div><TrendingUp/><span>Abiertas</span><strong>{loading?'—':active.length}</strong></div>
-     <div title="Última cotización de cada proyecto abierto"><Wallet/><span>Valor en gestión</span><strong>{loading?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></div>
-     <div><Trophy/><span>Ganadas</span><strong>{loading?'—':filtered.filter(e=>e.stage==='accepted').length}</strong></div>
-     <button aria-pressed={smartView==='due'} onClick={()=>setSmartView(smartView==='due'?'all':'due')}><CalendarDays/><span>Hoy y vencidos</span><strong>{loading?'—':pending.length}</strong></button>
+    <div className="deal-summary" aria-label="Indicadores de cartera por responsable, búsqueda, tipo, origen y prioridad">
+     <button title="Ver oportunidades abiertas" aria-pressed={statusFilter==='open'} onClick={()=>showMetric(statusFilter==='open'?'all':'open')}><TrendingUp/><span>Abiertas</span><strong>{firstLoad?'—':active.length}</strong></button>
+     <button title="Ordenar por mayor monto en cada etapa o en la lista" aria-pressed={sort==='value'} onClick={()=>setSort(sort==='value'?'attention':'value')}><Wallet/><span>Valor en gestión</span><strong>{firstLoad?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></button>
+     <button title="Ver oportunidades ganadas" aria-pressed={statusFilter==='accepted'} onClick={()=>showMetric(statusFilter==='accepted'?'all':'accepted')}><Trophy/><span>Ganadas</span><strong>{firstLoad?'—':scope.filter(e=>e.stage==='accepted').length}</strong></button>
+     <button title="Ver contactos pendientes hasta hoy" aria-pressed={smartView==='due'} onClick={()=>showMetric('all',smartView==='due'?'all':'due')}><CalendarDays/><span>Hoy y vencidos</span><strong>{firstLoad?'—':pending.length}</strong></button>
     </div>
     <div className="deal-tools">
-     <label className="crm-search"><Search size={17}/><input type="search" aria-label="Buscar oportunidades" placeholder="Cliente, comuna, teléfono o folio" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-     <button className="deal-filter" aria-expanded={filtersOpen} aria-controls="crm-opportunity-filters" onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={16}/>Filtros{extraCount>0&&' ('+extraCount+')'}</button>
+     <label className="crm-search"><Search size={17}/><input ref={searchInput} aria-keyshortcuts="/" type="search" aria-label="Buscar oportunidades" placeholder="Buscar cliente, comuna, teléfono o folio" value={search} onChange={e=>setSearch(e.target.value)}/>{!search&&<kbd aria-hidden="true">/</kbd>}</label>
+     <button className="deal-filter" aria-label="Filtros" aria-expanded={filtersOpen} aria-controls="crm-opportunity-filters" onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={16}/>Filtros{extraCount>0&&' ('+extraCount+')'}</button>
      <div className="crm-view" role="group" aria-label="Vista del CRM"><button aria-label="Tablero" aria-pressed={view==='board'} onClick={()=>setView('board')}><LayoutGrid size={16}/><span>Tablero</span></button><button aria-label="Lista" aria-pressed={view==='list'} onClick={()=>setView('list')}><List size={17}/><span>Lista</span></button></div>
     </div>
     <div id="crm-opportunity-filters" className="crm-extra-filters" data-open={filtersOpen}><label>Cartera<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="all">Leads y proyectos</option><option value="lead">Solo leads</option><option value="project">Solo proyectos</option></select></label><label>Ordenar<select value={sort} onChange={e=>setSort(e.target.value as CrmSort)}>{Object.entries(crmSorts).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Estado<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Todas las oportunidades</option><option value="open">Abiertas</option><option value="accepted">Ganadas</option><option value="rejected">Perdidas</option></select></label><label>Origen<select value={originFilter} onChange={e=>setOriginFilter(e.target.value)}><option value="">Todos los orígenes</option>{Object.entries(contactSources).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Prioridad<select value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)}><option value="">Todas las prioridades</option>{Object.entries(priorities).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
      {view==='board'&&<label><input type="checkbox" checked={hideEmpty} onChange={e=>setHideEmpty(e.target.checked)}/>Ocultar etapas vacías</label>}
     </div>
-    <div className="deal-views">
+    <div className="pipeline-shortcuts"><div className="deal-views">
       <CrmSmartViews entries={byColor} value={smartView} today={today} onChange={setSmartView}/>
       {hasFilters&&<button className="deal-clear" onClick={()=>resetFilters(true)}>Limpiar filtros</button>}
     </div>
-    <PipelineLegend groups={viewGroups} signal={signal} onSignal={setSignal} loading={loading}/>
+    <PipelineLegend groups={viewGroups} signal={signal} onSignal={setSignal} loading={firstLoad}/></div>
     {smartView==='attention'&&<p className="deal-explain">Incluye seguimientos para hoy o vencidos, correos sin respuesta y cotizaciones sin envío desde hace 3 días, y casos sin gestión ni próxima fecha en 7 días.</p>}
-    {loading?<div className="crm-empty" role="status"><span className="svx-loading"><RefreshCw className="svx-spin" size={18}/>Cargando tu cartera comercial…</span></div>:!filtered.length?null:view==='board'?
-      <DealBoard entries={filtered} today={today} stages={visibleStages} busy={busy} select={setSelected} drop={drop} disabled={quoteDisabled}
+    {firstLoad?<div className="crm-empty" role="status"><span className="svx-loading"><RefreshCw className="svx-spin" size={18}/>Cargando tu cartera comercial…</span></div>:!filtered.length?null:view==='board'?
+      <DealBoard openAction={openAction} entries={filtered} today={today} stages={visibleStages} busy={busy} select={setSelected} drop={drop} disabled={quoteDisabled}
         onDelete={requestDelete}
         quote={onQuote?entry=>onQuote(entry.client):undefined}
         start={entry=>{setDragId(entry?.id??null);if(entry){const message=crmOwnershipNotice(entry.client,currentUserId);if(message)toast.info(message)}}}/>
-      :<div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Cliente / proyecto</th><th>Etapa</th><th>Valor</th><th>Responsable</th><th>Seguimiento</th></tr></thead><tbody>{filtered.map(entry=><tr key={entry.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><DealAge entry={entry} today={today}/><small>{entry.folio||'Sin cotización'}{entry.revisions>1?` · ${entry.revisions} revisiones`:''}</small><DeleteLeadButton entry={entry} onDelete={requestDelete} busy={busy}/></td><td><span className="crm-stage-badge" data-stage={entry.stage}>{crmStages[entry.stage]}</span></td><td>{entry.amount===null?'Por cotizar':money(entry.amount)}</td><td><CrmOwnerBadge client={entry.client}/></td><td data-due={contactDue(entry,today)}><ActivitySignal entry={entry} today={today}/><NextStep entry={entry} today={today}/></td></tr>)}</tbody></table></div>}
+      :<div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Cliente / proyecto</th><th>Etapa</th><th>Valor</th><th>Responsable</th><th>Seguimiento</th></tr></thead><tbody>{filtered.map(entry=><tr key={entry.id}><td><button onClick={()=>setSelected(entry)}>{entry.client.details.name}<ArrowUpRight size={15}/></button><DealAge entry={entry} today={today}/><small>{entry.folio||'Sin cotización'}{entry.revisions>1?` · ${entry.revisions} revisiones`:''}</small><DealActions entry={entry} openAction={openAction} onDelete={canTrash(entry)?requestDelete:undefined} busy={busy}/></td><td><span className="crm-stage-badge" data-stage={entry.stage}>{crmStages[entry.stage]}</span></td><td>{entry.amount===null?'Por cotizar':money(entry.amount)}</td><td><CrmOwnerBadge client={entry.client}/></td><td data-due={contactDue(entry,today)}><ActivitySignal entry={entry} today={today}/><NextStep entry={entry} today={today}/></td></tr>)}</tbody></table></div>}
     {!loading&&!filtered.length&&<div className="crm-empty"><Users size={30}/><h3>{entries.length?'No hay coincidencias':'Tu próxima oportunidad empieza aquí'}</h3><p>{entries.length?'Cambia la búsqueda o los filtros para ver más oportunidades.':'Crea un lead. Los clientes y las cotizaciones guardadas aparecerán automáticamente.'}</p>{entries.length?<Button variant="outline" onClick={()=>resetFilters(signal!=='all')}>Limpiar filtros</Button>:<Button onClick={()=>setCreating(true)}>Crear primer lead</Button>}</div>}
     </>}
     <p className="crm-footnote">Las etapas registran el avance comercial. Un cambio de etapa no envía mensajes ni confirma pagos. Solo se consideran fichas activas y cotizaciones reales.</p>
-    {selected&&<CrmDetail onActivity={registerActivity} onProgress={async()=>{setSelected(null);await load();onChange?.();setNotice('Seguimiento actualizado.')}} onLogistics={()=>{setSelected(null);setArea('logistics');onPanelChange?.(true)}} onDelete={canTrash(selected)?()=>setDeleting(selected):undefined} currentUserId={currentUserId} key={selected.id} entry={selected} related={entries.filter(e=>e.client.id===selected.client.id)} source={dataSource} onAssigned={async()=>{setEntries(rows=>rows.filter(e=>e.client.id!==selected.client.id));setSelected(null);await load();onChange?.();setNotice('Responsable actualizado. El cliente conserva sus proyectos, notas y tareas.')}} onProfile={profile=>{setEntries(rows=>rows.map(e=>e.client.id===profile.client_id?{...e,contactProfile:profile}:e));setSelected(e=>e?{...e,contactProfile:profile}:e)}} onClose={()=>setSelected(null)} onSave={saveDetail} onQuote={onQuote} onPreview={onPreview} quoteDisabled={quoteDisabled}/>}
+    {quick&&<QuickFollow entry={quick} currentUserId={currentUserId} onClose={()=>setQuick(null)} onSave={saveDetail}/>}
+    {selected&&<CrmDetail initialPanel={initialPanel} onActivity={registerActivity} onProgress={async()=>{setInitialPanel('overview');setSelected(null);await load();onChange?.();setNotice('Seguimiento actualizado.')}} onLogistics={()=>{setInitialPanel('overview');setSelected(null);setArea('logistics');onPanelChange?.(true)}} onDelete={canTrash(selected)?()=>setDeleting(selected):undefined} currentUserId={currentUserId} key={selected.id} entry={selected} related={entries.filter(e=>e.client.id===selected.client.id)} source={dataSource} onAssigned={async()=>{setEntries(rows=>rows.filter(e=>e.client.id!==selected.client.id));setInitialPanel('overview');setSelected(null);await load();onChange?.();setNotice('Responsable actualizado. El cliente conserva sus proyectos, notas y tareas.')}} onProfile={profile=>{setEntries(rows=>rows.map(e=>e.client.id===profile.client_id?{...e,contactProfile:profile}:e));setSelected(e=>e?{...e,contactProfile:profile}:e)}} onClose={()=>{setInitialPanel('overview');setSelected(null)}} onSave={saveDetail} onQuote={onQuote} onPreview={onPreview} quoteDisabled={quoteDisabled}/>}
     {deleting&&<DeleteLead entry={deleting} currentUserId={currentUserId} onClose={()=>setDeleting(null)} onConfirm={trashLead}/>}
     {closing&&<CloseOpportunity currentUserId={currentUserId} entry={closing.entry} stage={closing.stage} onClose={()=>setClosing(null)} onSave={save}/>}
     {creating&&<NewLead source={dataSource} onClose={()=>setCreating(false)} onCreated={async()=>{setCreating(false);await load();onChange?.();setNotice('Lead creado. Ya puedes registrar su seguimiento o preparar una cotización.')}}/>}

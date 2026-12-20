@@ -1,10 +1,6 @@
 @media screen and (min-width:1024px){
- .workspace:has(.page-heading[data-commercial=true]):has(.deal-tools){max-width:none;padding-inline:24px}
+ .workspace:has(.crm-sales[data-visible=true]){max-width:none;padding-inline:24px}
 }
-.page-heading[data-commercial=true]{padding:16px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-direction:row}
-.page-heading[data-commercial=true] .heading-sub{display:none}
-.page-heading[data-commercial=true] h1{font-size:clamp(20px,2.2vw,28px);letter-spacing:-.035em}
-.page-heading[data-commercial=true] .quote-heading-actions{width:auto;display:flex}
 .crm-sales{--ink:#0a3743;--line:#dce6e8;--muted:#526d78;--green:#166752;--pale:#f3f7f7;--lime:#c5df65;--gutter:20px;color:var(--ink);border-color:#cbdadd;border-radius:14px;box-shadow:0 3px 16px #12364206;container:cartera / inline-size}
 .crm-sales button:not(:disabled){cursor:pointer}
 .crm-sales :is(button,a,select):focus-visible{outline-offset:-3px}
@@ -160,8 +156,6 @@
  .team-select button{display:none}
 }
 @media(max-width:700px){
- .page-heading[data-commercial=true]{padding:12px 0}
- .page-heading[data-commercial=true] .workspace-panel-button{min-height:40px;font-size:12px;padding:0 9px}
  .crm-sales{--gutter:12px}
  .crm-sales .crm-table td{padding:0}
  .crm-detail-dialog .crm-detail-tabs{top:-20px}
@@ -251,14 +245,7 @@
  .solar-review .crm-actions{flex-wrap:wrap}
 }
 
-/* The bars show relative volume. Dark bars track the columns in view. */
 .crm-sales .deal-rail{background:#f4f8f8;padding-block:10px;gap:16px}
-.stage-map{position:relative;display:flex;align-items:end;justify-content:center;gap:4px;min-width:0;flex:1;max-width:420px}
-.stage-map button:is(:hover,:focus-visible)::before{content:attr(data-hint);position:absolute;z-index:2;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:white;padding:6px 12px;border-radius:6px;pointer-events:none}
-.stage-map button{display:flex;align-items:end;min-width:0;max-width:28px;flex:1;padding:0 0 4px;border:0;background:transparent;border-radius:4px}
-.stage-map button span{width:100%;background:#b5cbd0;border-radius:4px 4px 2px 2px}
-.stage-map button[data-visible=true] span{background:#167760}
-.stage-map button:hover span{background:#0a3743}
 .crm-sales .deal-track{background:#f4f8f8;padding:0 var(--gutter) 18px}
 .crm-board{--stages:2}
 .crm-sales .crm-board{--stage-gap:14px;background:transparent;padding:0;scroll-padding:0;scroll-snap-type:x mandatory;gap:var(--stage-gap)}
@@ -293,7 +280,6 @@
 .crm-sales .deal-meta{font-size:11px;display:flex;justify-content:space-between;flex-wrap:wrap}
 .crm-sales .deal[data-overdue=true] .deal-next{color:#9f3031;background:#fff0ed}
 .crm-sales .deal footer .crm-owner-badge{flex-basis:44px}
-@container cartera (max-width:950px){.stage-map{display:none}}
 @media(max-width:700px){
  .crm-sales .crm-column{display:none;max-height:none}
  .crm-sales .crm-column[data-mobile-active=true]{display:flex}
