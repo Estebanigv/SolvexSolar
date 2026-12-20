@@ -3,7 +3,7 @@ import {useLayoutEffect,useRef,type PointerEvent,type ReactNode} from 'react';
 import './slim-scroll.css';
 
 export function SlimScroll({children,label,className,variant,tabIndex=0}:{
- children:ReactNode;label:string;className:string;variant:'help'|'stage'|'navigation'|'inbox';tabIndex?:number
+ children:ReactNode;label:string;className:string;variant:'help'|'navigation'|'inbox';tabIndex?:number
 }){
  const viewport=useRef<HTMLDivElement>(null);
  const thumb=useRef<HTMLDivElement>(null);

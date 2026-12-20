@@ -2,7 +2,6 @@
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {DropdownMenu as Menu} from 'radix-ui';
 import {Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
-import {SlimScroll} from './slim-scroll';
 import {CrmOwnerBadge} from './crm-ownership';
 import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
 import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -124,11 +123,12 @@ type Props={
 };
 export function DealBoard({entries,today,stages,busy,select,start,drop,quote,disabled,onDelete,openAction}:Props){
  const board=useRef<HTMLDivElement>(null);
+ const navigation=useRef<HTMLDivElement>(null);
  const [target,setTarget]=useState('');
  const [edges,setEdges]=useState({prev:false,next:false});
  const [chosen,setChosen]=useState('');
  const [focus,setFocus]=useState('');
- const [range,setRange]=useState({first:0,last:0});
+ const [range,setRange]=useState({first:0,last:-1});
  const columns=useMemo(()=>stages.map(([key,label])=>{
   const rows=entries.filter(e=>e.stage===key);
   const alerts=rows.filter(e=>attentionReason(e,today));
@@ -138,21 +138,65 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
  const index=stages.findIndex(([key])=>key===mobile);
  useEffect(()=>{
   const el=board.current;if(!el)return;
+  const toolbar=el.closest('.app-main')?.querySelector<HTMLElement>('.workspace-toolbar');
+  const rail=navigation.current;
+  const mobileLayout=window.matchMedia('(max-width:700px)');
+  // El desplazamiento horizontal del tablero impide usar sticky en sus encabezados.
+  const pinTitles=()=>{
+   if(!rail||!el.clientWidth)return;
+   const bounds=el.getBoundingClientRect();
+   const offset=mobileLayout.matches?0:Math.max(0,rail.getBoundingClientRect().bottom-bounds.top);
+   const value=offset?'translateY('+offset+'px)':'';
+   for(const column of el.children){
+    const header=column.firstElementChild as HTMLElement;
+    if(header.style.transform!==value)header.style.transform=value;
+   }
+  };
   const track=()=>{
+   if(!el.clientWidth)return;
    const prev=el.scrollLeft>2,next=el.scrollLeft+el.clientWidth<el.scrollWidth-2;
    const bounds=el.getBoundingClientRect();
-   const visible=Array.from(el.children).map(child=>child.getBoundingClientRect()).map(r=>r.left+r.width/2>bounds.left&&r.left+r.width/2<bounds.right);
+   const visible=Array.from(el.children,child=>{
+    const r=child.getBoundingClientRect();
+    return r.width>0&&r.left+r.width/2>bounds.left&&r.left+r.width/2<bounds.right;
+   });
    const first=visible.indexOf(true),last=visible.lastIndexOf(true);
    setRange(old=>old.first===first&&old.last===last?old:{first,last});
    setEdges(old=>old.prev===prev&&old.next===next?old:{prev,next});
   };
-  const resize=new ResizeObserver(track);resize.observe(el);
-  el.addEventListener('scroll',track);track();
-  return ()=>{resize.disconnect();el.removeEventListener('scroll',track)};
+  const measure=()=>{
+   const top=toolbar&&getComputedStyle(toolbar).position==='sticky'?toolbar.offsetHeight:0;
+   rail?.style.setProperty('--toolbar-height',top+'px');
+   el.style.setProperty('--board-offset',(top+(rail?.offsetHeight??0))+'px');
+   track();
+   pinTitles();
+  };
+  const resize=new ResizeObserver(measure);resize.observe(el);
+  if(rail)resize.observe(rail);
+  if(toolbar)resize.observe(toolbar);
+  if(el.firstElementChild)resize.observe(el.firstElementChild);
+  window.addEventListener('scroll',pinTitles,{passive:true});
+  mobileLayout.addEventListener('change',measure);
+  el.addEventListener('scroll',track);measure();
+  return ()=>{
+   resize.disconnect();
+   el.removeEventListener('scroll',track);
+   window.removeEventListener('scroll',pinTitles);
+   mobileLayout.removeEventListener('change',measure);
+  };
  },[stages.length]);
+ function returnToStages(){
+  const el=board.current;
+  if(!el)return;
+  const rail=navigation.current;
+  if(rail&&el.getBoundingClientRect().top<rail.getBoundingClientRect().bottom-1){
+   el.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+  }
+ }
  function jump(i:number){
   const el=board.current,child=el?.children[i];
   if(!el||!child)return;
+  returnToStages();
   const left=child.getBoundingClientRect().left-el.children[0].getBoundingClientRect().left;
   el.scrollTo({left,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  }
@@ -163,7 +207,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
   ?`Etapas ${range.first+1}–${range.last+1} de ${stages.length}`
   :stages.length===1?'1 etapa':`${stages.length} etapas`;
  return <>
-  <div className="deal-rail">
+  <div className="deal-rail" ref={navigation}>
    <span>{entries.length} {entries.length===1?'oportunidad':'oportunidades'} · {stageSummary}</span>
    <div className="rail-desktop">
     <select aria-label="Ir a etapa" value="" onChange={e=>jump(Number(e.target.value))}><option disabled value="">Ir a etapa</option>{columns.map(({key,label,rows},i)=><option key={key} value={i}>{label} ({rows.length})</option>)}</select>
@@ -171,18 +215,19 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
     <button disabled={!edges.next} aria-label="Etapas siguientes" onClick={()=>shift(1)}><span>Siguiente</span><ChevronRight size={17}/></button>
    </div>
    <div className="rail-mobile">
-    <button disabled={index<=0} aria-label="Etapa anterior" onClick={()=>setChosen(stages[index-1][0])}><ChevronLeft size={18}/></button>
-    <select aria-label="Etapa comercial" value={mobile} onChange={e=>setChosen(e.target.value)}>{columns.map(({key,label,rows})=><option key={key} value={key}>{label} ({rows.length})</option>)}</select>
-    <button disabled={index>=stages.length-1} aria-label="Etapa siguiente" onClick={()=>setChosen(stages[index+1][0])}><ChevronRight size={18}/></button>
+    <button disabled={index<=0} aria-label="Etapa anterior" onClick={()=>{returnToStages();setChosen(stages[index-1][0])}}><ChevronLeft size={18}/></button>
+    <select aria-label="Etapa comercial" value={mobile} onChange={e=>{returnToStages();setChosen(e.target.value)}}>{columns.map(({key,label,rows})=><option key={key} value={key}>{label} ({rows.length})</option>)}</select>
+    <button disabled={index>=stages.length-1} aria-label="Etapa siguiente" onClick={()=>{returnToStages();setChosen(stages[index+1][0])}}><ChevronRight size={18}/></button>
    </div>
   </div>
   <div className="deal-track">
   <div ref={board} className="crm-board" aria-label="Etapas comerciales" tabIndex={0}>
-   {columns.map(({key,label,rows,alerts,total})=>{
+   {columns.map(({key,label,rows,alerts,total},i)=>{
     const stage=key as CrmStage;
     const focused=focus===stage&&alerts.length>0;
     const shown=focused?alerts:rows;
-    return <section key={stage} className="crm-column" data-mobile-active={stage===mobile} data-stage={stage}
+    const outside=range.last>=0&&(i<range.first||i>range.last);
+    return <section key={stage} className="crm-column" data-outside={outside} data-mobile-active={stage===mobile} data-stage={stage}
      data-target={stage===target} onDragOver={e=>{e.preventDefault();setTarget(stage)}}
      onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setTarget('')}}
      onDrop={e=>{e.preventDefault();setTarget('');drop(stage,e.dataTransfer.getData('text/plain'))}}>
@@ -190,12 +235,12 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
       <div><i/><h3>{label}</h3><span>{rows.length}</span></div>
       <div className="stage-stats">
        <p title="Monto total de la etapa">{total?money(total):rows.some(e=>e.kind==='lead')?'Por cotizar':'Sin monto'}</p>
-       {alerts.length>0&&<button aria-pressed={focused} aria-label={(focused?'Mostrar todas las oportunidades de ':'Ver solo las que requieren atención en ')+label} onClick={()=>setFocus(focused?'':stage)}>
+       {alerts.length>0&&<button aria-pressed={focused} aria-label={(focused?'Mostrar todas las oportunidades de ':'Ver solo las que requieren atención en ')+label} onClick={()=>{returnToStages();setFocus(focused?'':stage)}}>
         <TriangleAlert size={13}/>{focused?'Ver todas':alerts.length+' en alerta'}
        </button>}
       </div>
      </header>
-     <SlimScroll className="crm-column-body" variant="stage" label={label} tabIndex={rows.length?0:-1}>{shown.map(entry=>{
+     <div className="crm-column-body">{shown.map(entry=>{
       const contact=entry.client.details,solar=entry.intake?.[0],ref=entry.folio||clientRef(entry.client.crm_number)||'Lead';
       const source=channelOf(entry);
       return <article key={entry.id} className="deal" data-overdue={!!entry.nextContact&&entry.nextContact<today&&!!attentionReason(entry,today)}>
@@ -219,7 +264,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
         {entry.kind==='lead'&&quote&&entry.stage!=='rejected'&&<button disabled={busy||disabled} title={disabled?'Guarda tu borrador antes de cotizar':'Cotizar'} aria-label={'Cotizar para '+contact.name} onClick={()=>quote(entry)}><Plus size={15}/>Cotizar</button>}
        </footer>
       </article>
-     })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</SlimScroll>
+     })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</div>
     </section>
    })}
   </div>

@@ -28,7 +28,6 @@
 .crm-command .crm-actions button.crm-compact{padding-inline:9px;font-size:12px}
 .crm-command .crm-actions button.crm-compact[aria-pressed=true]{color:var(--ink);background:#e1f4e9}
 .crm-sales[data-compact=true] :is(.crm-area-nav,.mobile-areas,.deal-summary,.crm-status-switch){display:none}
-.crm-sales[data-compact=true] .crm-column{max-height:80dvh}
 .crm-command .crm-actions .crm-create{padding-inline:14px}
 .crm-command .crm-status-switch{padding:3px;border:0;border-radius:10px;background:#0423307a;gap:2px}
 .crm-command .crm-status-switch button{color:#d7ecee;font-size:12px;min-height:31px;padding:5px 9px;gap:5px}
@@ -291,7 +290,6 @@
  .crm-sales .pipeline-shortcuts .mobile-smart{flex-basis:65%}
 }
 @media(max-width:700px){
- .crm-sales[data-compact=true] .crm-column{max-height:none}
  .crm-sales{--gutter:10px;margin-block:8px}
  .crm-detail-dialog .profile-heading{flex-wrap:wrap;gap:8px}
  .profile-heading>div:first-of-type{flex:1}

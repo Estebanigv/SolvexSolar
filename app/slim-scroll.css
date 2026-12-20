@@ -23,11 +23,3 @@
 .slim-scroll[data-scroll=help]>.slim-viewport{padding-right:18px}
 .slim-scroll[data-scroll=navigation],.slim-scroll[data-scroll=inbox]{flex:1;--thumb-right:-5px;overflow:hidden}
 .slim-scroll[data-scroll=navigation]{--thumb-color:#91bbb8;--thumb-active:#c1e4dd}
-.slim-scroll[data-scroll=stage]{--thumb-right:-6px;overflow:hidden}
-.slim-scroll[data-scroll=stage]>.slim-viewport{padding-right:14px}
-.slim-scroll[data-scroll=stage] .slim-items{display:flex;flex-direction:column;gap:9px}
-@media(max-width:700px){
- .slim-scroll[data-scroll=stage]{overflow:visible}
- .slim-scroll[data-scroll=stage]>.slim-viewport{overflow:visible;padding-right:8px}
- .slim-scroll[data-scroll=stage]>.slim-thumb{display:none}
-}
