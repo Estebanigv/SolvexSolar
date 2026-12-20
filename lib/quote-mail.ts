@@ -11,8 +11,8 @@ export const responseInput=z.object({
 }).strict();
 export type MailInfo={folio:string;expires:string;total:number;partial:boolean;decision:'accepted'|'declined'|null;previous?:string|null;sentAt?:string|null};
 export type MailPreview={html:string;subject:string;recipient:string;previous:string|null;sentAt:string|null};
-export function recipient(q:SavedQuote){
- if(!isIssued(q)||q.isTest||q.input.isTest)return null;
+export function recipient(q:SavedQuote,trial=false){
+ if(!isIssued(q)||((q.isTest||q.input.isTest)&&!(trial&&q.isTest&&q.input.isTest)))return null;
  const parsed=z.string().email().max(254).safeParse(q.input.customer.email?.trim());
  return parsed.success?parsed.data:null;
 }
@@ -20,7 +20,7 @@ const escapeHtml=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').re
 export function quoteMessage(q:SavedQuote,expires:string,token?:string,now=new Date()){
  const url='https://cotizador.solvexsolar.cl/responder#';
  const accept=token?url+token+'.aceptar':'#',decline=token?url+token+'.rechazar':'#';
- const subject='Cotización solar '+q.folio+' · Solvex Solar';
+ const subject=(q.isTest?'[PRUEBA] ':'')+'Cotización solar '+q.folio+' · Solvex Solar';
  const hour=Number(new Intl.DateTimeFormat('es-CL',{hour:'2-digit',hourCycle:'h23',timeZone:'America/Santiago'}).format(now));
  const greeting=(hour<12?'Buenos días':'Buenas tardes')+', '+q.input.customer.name.trim()+'.';
  const adviser=assignedAdviser(q.input,q.settings)?.name;
@@ -30,7 +30,7 @@ export function quoteMessage(q:SavedQuote,expires:string,token?:string,now=new D
  const label=!q.calculation.complete?'Monto parcial':q.calculation.tax===null||q.settings.taxMode==='pending'?'Monto con IVA por confirmar':'Total de la propuesta';
  const validity='Vigente hasta el '+expires.split('-').reverse().join('/');
  const intro='Adjuntamos la cotización en PDF con el detalle de tu instalación solar.';
- const note='Confirma tu elección en Solvex. Tu ejecutivo revisará la respuesta y se pondrá en contacto contigo.';
+ const note=q.isTest?'Simulación sin valor comercial. Confirma tu elección para probar el registro en el CRM.':'Confirma tu elección en Solvex. Tu ejecutivo revisará la respuesta y se pondrá en contacto contigo.';
  const text=[subject,greeting,intro,system,label+' '+price,validity,'Aceptar propuesta '+accept,'Rechazar propuesta '+decline,note,'Saludos cordiales,',sign,sender].join('\n\n');
  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
  <body style="margin:0;background:#eef4f4;color:#103b47;font:16px/1.55 Arial,sans-serif">

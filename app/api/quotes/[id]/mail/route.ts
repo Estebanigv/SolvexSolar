@@ -15,12 +15,12 @@ export const maxDuration=60;
 type Context={params:Promise<{id:string}>};
 async function load(context:Context){
  const id=z.string().uuid().parse((await context.params).id);
- const {db,user,canViewAll}=await requireCrmMember();
- const {data,error}=await db.from('quotes').select('payload,client_id').eq('id',id).eq('is_test',false).is('deleted_at',null).maybeSingle();
+ const {db,user,canViewAll,profile}=await requireCrmMember();
+ const {data,error}=await db.from('quotes').select('payload,client_id,is_test,owner_id').eq('id',id).is('deleted_at',null).maybeSingle();
  if(error)databaseError(error);
- if(!data)throw new AccessError('La cotización ya no está disponible.',404);
+ if(!data||(data.is_test&&(profile.role!=='admin'||user.id!==data.owner_id)))throw new AccessError('La cotización ya no está disponible.',404);
  await requireCrmClient(db,user.id,data.client_id,canViewAll);
- return {db,id,q:data.payload as SavedQuote};
+ return {db,id,q:{...data.payload,isTest:data.is_test} as SavedQuote};
 }
 async function attachment(q:SavedQuote){
  async function asset(name:string){
@@ -32,7 +32,8 @@ async function attachment(q:SavedQuote){
 }
 async function delivery(context:Context){
  const {db,id,q}=await load(context);
- const to=recipient(q);
+ // The database verifies the test enrollment, owner and fixed address on preview and reserve.
+ const to=recipient(q,q.isTest===true);
  if(!to)throw new AccessError('Revisa el correo del cliente y emite una versión con una dirección válida.',422);
  const info=await mailCommand(db,'preview',id);
  if(info.folio!==q.folio||info.total!==q.calculation.total)throw new AccessError('Revisa la versión emitida.',409);

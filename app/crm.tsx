@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/button';
 import {toast} from 'sonner';
 import {crmOwnershipNotice} from '@/lib/crm-ownership';
 import {CrmOwnerBadge,CrmOwnershipNotice} from './crm-ownership';
+import {QuoteMail,MailTimeline} from './quote-mail';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {withClientActivity,crmStages,closedCrmEntry,contactDue,filterCrmEntries,findCrmTarget,type ArchivedProject,type CrmClient,type CrmTarget,type CrmEntry,type CrmStage,type CrmNote} from '@/lib/crm';
 import {CrmTasks} from './crm-tasks';
@@ -42,7 +43,7 @@ export type CrmSource=CrmWorkSource&{
   resolveIntake?:(item:string,decision:'linked'|'created'|'archived',target:string|null)=>Promise<unknown>;
   reviews?:(signal:AbortSignal,update?:ProgressUpdate)=>Promise<ReviewItem[]>;
   finishReview?:(project:string,quote:string,note:string)=>Promise<Pick<ReviewItem,'decision_note'|'reviewed_at'>>;
-  load:(update?:ProgressUpdate,signal?:AbortSignal)=>Promise<{entries:CrmEntry[];abandoned?:CrmClient[];archivedProjects?:ArchivedProject[];pendingQuotes?:number|null;pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
+  load:(update?:ProgressUpdate,signal?:AbortSignal)=>Promise<{entries:CrmEntry[];trials?:{id:string;folio:string;project:string;mail:CrmEntry['mail']}[];abandoned?:CrmClient[];archivedProjects?:ArchivedProject[];pendingQuotes?:number|null;pendingIntake?:Intake[];canViewAll?:boolean;canTrashLeads?:boolean;currentUserId?:string;plans?:WorkPlan[]}>;
   recordSend:(quoteId:string,sentOn:string,channel:'email'|'whatsapp'|'other')=>Promise<unknown>;
   reply:(clientId:string,email:SentEmail,replyOn:string)=>Promise<unknown>;
   savePlan:(values:PlanInput)=>Promise<unknown>;
@@ -100,6 +101,8 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [entries,setEntries]=useState<CrmEntry[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [canViewAll,setCanViewAll]=useState(false),[owner,setOwner]=useState(''),[currentUserId,setCurrentUserId]=useState('');
   const [canTrashLeads,setCanTrashLeads]=useState(false),[deleting,setDeleting]=useState<CrmEntry|null>(null);
+  const [trials,setTrials]=useState<NonNullable<Awaited<ReturnType<CrmSource['load']>>['trials']>>([]);
+  const [seeTrials,setSeeTrials]=useState(false),[trial,setTrial]=useState<SavedQuote|null>(null);
   const [abandoned,setAbandoned]=useState<CrmClient[]>([]);
   const [archivedProjects,setArchivedProjects]=useState<ArchivedProject[]>([]);
   const [inactive,setInactive]=useState(false);
@@ -152,7 +155,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     try{
       const result=await dataSource.load(step=>{if(!signal.aborted)setCompleted(step)},signal);
       if(signal.aborted)return false;
-      setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);
+      setTrials(result.trials??[]);setPendingQuotes(result.pendingQuotes??null);setEntries(result.entries);
       setAbandoned(result.abandoned??[]);setArchivedProjects(result.archivedProjects??[]);
       setPendingIntake(result.pendingIntake??[]);setPlans(result.plans??[]);
       setCanViewAll(result.canViewAll===true);setCanTrashLeads(result.canTrashLeads===true);
@@ -200,6 +203,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       void load(r=>{
         if(!openRequest||openedRequest.current===openRequest.token)return;
         openedRequest.current=openRequest.token;setInactive(false);
+        setSeeTrials(!!r.trials?.some(t=>t.project===openRequest.projectId));
         const target=findCrmTarget(r.entries,openRequest);
         if(openRequest.pending){setSignal('all');setOwner(r.currentUserId??'');setSmartView('attention')}
         setInitialPanel(target?.mail?.some(m=>m.decision&&!m.reviewed_at)?'timing':'overview');setArea(openRequest.area??'opportunities');setSelected(openRequest.area==='tasks'?null:target);
@@ -312,6 +316,16 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     setBusy(true);setError('');try{await save(entry,stage,entry.nextContact)}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   return <section className="crm-workspace crm-sales" data-visible={visible} data-compact={compact&&area==='opportunities'&&!showArchived} aria-label="CRM comercial">
+    {trial&&<QuoteMail quote={trial} onClose={()=>setTrial(null)} onSent={()=>void load()} onCrm={()=>setTrial(null)}/>}
+    <Dialog open={seeTrials&&!trial} onOpenChange={setSeeTrials}><DialogContent className="max-h-[90dvh] overflow-y-auto">
+     <DialogHeader><DialogTitle>Pruebas de correo</DialogTitle><DialogDescription>Estas cotizaciones y sus respuestas se mantienen fuera de la cartera comercial.</DialogDescription></DialogHeader>
+     {trials.map(t=><div key={t.id}>
+       {t.mail?.length?<MailTimeline entry={t} onReviewed={async()=>{await load()}}/>:
+        <div className="flex items-center justify-between gap-2"><strong>{t.folio}</strong>
+        <Button variant="outline" onClick={async()=>{try{setTrial(await dataSource.quote(t.id))}catch(e){toast.error((e as Error).message)}}}>Revisar prueba</Button></div>}
+     </div>)}
+     <Button variant="outline" disabled={loading} onClick={()=>void load()}><RefreshCw size={16}/>Actualizar respuestas</Button>
+    </DialogContent></Dialog>
     <div className="crm-command">
      <div className="crm-title"><h1>{area==='logistics'?'Logística CRM':'CRM comercial'}</h1>
      <CrmHelp area={area} sections={navigation} canArchive={canTrashLeads} onNavigate={id=>{setCompact(false);switchArea(id)}}/></div>
@@ -332,6 +346,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
       {area==='opportunities'&&!showArchived&&<button className="crm-compact" type="button" aria-label="Vista compacta" aria-pressed={compact} title={compact?'Mostrar resumen y navegación':'Vista compacta'} onClick={()=>setCompact(v=>!v)}>
        {compact?<Minimize2 size={16}/>:<Maximize2 size={16}/>}{compact?'Expandir':'Compactar'}
       </button>}
+      {trials.length>0&&<Button variant="outline" onClick={()=>setSeeTrials(true)}>Pruebas</Button>}
       <Button variant="outline" title="Actualizar" disabled={loading||busy} aria-label="Actualizar CRM" onClick={()=>void load()}><RefreshCw className={loading?"svx-spin":undefined} size={16}/></Button><Button className="crm-create" onClick={()=>setCreating(true)}><Plus size={17}/>Nuevo lead</Button></div>
     </div>
     <div className="mobile-areas">

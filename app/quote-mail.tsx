@@ -48,7 +48,7 @@ export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose
  <a href={url} target="_blank" rel="noopener noreferrer"><FileText size={18}/>Abrir PDF en otra pestaña</a>
  {preview.previous?<label className="sv-repeat"><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/>
  <span>Ya se envió {preview.sentAt&&'el '+stamp(preview.sentAt)}. Quiero reenviar e invalidar el enlace anterior.</span></label>:
- <p>El envío quedará en el CRM. Si no hay una fecha de seguimiento, se agendará para dentro de 3 días.</p>}
+ quote.isTest?<p>Prueba sin valor comercial. Revisa la respuesta en CRM comercial → Pruebas.</p>:<p>El envío quedará en el CRM. Si no hay una fecha de seguimiento, se agendará para dentro de 3 días.</p>}
  </aside>
  <div className="sv-preview"><div role="group" aria-label="Vista previa">
  <button aria-pressed={!pdf} onClick={()=>setPdf(false)}><Mail size={17}/>Correo</button>
@@ -64,7 +64,7 @@ export function QuoteMail({quote,onClose,onSent,onCrm}:{quote:SavedQuote;onClose
  </DialogContent></Dialog>
 }
 
-export function MailTimeline({entry,onReviewed}:{entry:CrmEntry;onReviewed:()=>Promise<void>}){
+export function MailTimeline({entry,onReviewed}:{entry:Pick<CrmEntry,'mail'>;onReviewed:()=>Promise<void>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  async function review(id:string,event:string){
   setBusy(true);setError('');

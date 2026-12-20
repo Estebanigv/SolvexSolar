@@ -71,13 +71,15 @@ async function readPortfolio({db,user,profile,canViewAll}:Awaited<ReturnType<typ
   }
   update?.(4);
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
+  const trials=profile.role==='admin'?quotes.filter(q=>q.is_test&&!q.deleted_at&&q.owner_id===user.id&&clients.some(c=>c.id===q.client_id&&c.owner_id===user.id))
+    .map(q=>({id:q.id,folio:q.folio,project:q.project_id,mail:(q.mail??[]).map(m=>({...m,quoteId:q.id,folio:q.folio}))})):[];
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
   const initial=new Map(initialStages.map(row=>[row.project_id,row.initial_stage]));
   const all=attachIntake(buildCrmEntries(activeClients,quotes.map(q=>({...q,payload:{folio:q.folio,calculation:{total:q.total} as CrmQuote['payload']['calculation']},followup:tracking.get(q.project_id)})),leads,initial),intake).map(entry=>({...entry,contactProfile:commercialProfiles.get(entry.client.id)??null}));
   const {entries,archivedProjects}=splitProjectArchives(withClientActivity(all,activity),archives);
   const activeIds=new Set(entries.map(e=>e.id));
   return Response.json({
-    entries,abandoned,archivedProjects:profile.role==='admin'?archivedProjects:[],
+    entries,trials,abandoned,archivedProjects:profile.role==='admin'?archivedProjects:[],
     plans:plans.filter(p=>activeIds.has(p.opportunity_id)),pendingQuotes,canViewAll,
     canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),
   },{headers:privateHeaders});
