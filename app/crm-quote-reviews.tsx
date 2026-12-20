@@ -1,7 +1,8 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {ArrowUpRight,CheckCircle2,ChevronRight,FileText,LoaderCircle,Search} from 'lucide-react';
+import {LoadProgress} from './load-progress';
+import {ArrowUpRight,CheckCircle2,ChevronRight,FileText,Search} from 'lucide-react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
 import {crmStages,type CrmEntry} from '@/lib/crm';
@@ -84,12 +85,13 @@ function ReviewDialog({item,source,onPreview,onOpen,close,done}:Pick<Props,'sour
 
 export function QuoteReviews({source,entries,owner,count,onOpen,onPreview,refresh}:Props){
   const [items,setItems]=useState<ReviewItem[]>(),[active,setActive]=useState('');
+  const [done,setDone]=useState(0);
   const [query,setQuery]=useState(''),[closed,setClosed]=useState(false),[attempt,retry]=useState(0);
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
   useEffect(()=>{
     if(!source.reviews)return;
     const controller=new AbortController();
-    source.reviews(controller.signal).then(rows=>{
+    source.reviews(controller.signal,step=>{if(!controller.signal.aborted)setDone(step)}).then(rows=>{
       if(!controller.signal.aborted){setItems(rows);setError('')}
     }).catch(e=>{if(!controller.signal.aborted)setError(e.message)});
     return ()=>controller.abort();
@@ -112,7 +114,7 @@ export function QuoteReviews({source,entries,owner,count,onOpen,onPreview,refres
       <label><Search size={17}/><input type="search" aria-label="Buscar cotizaciones" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cliente, folio o motivo"/></label>
     </header>
     {notice&&<p role="status">{notice}</p>}
-    {error?<p role="alert">{error} <Button variant="outline" onClick={()=>retry(x=>x+1)}>Reintentar</Button></p>:!items?<p role="status"><LoaderCircle className="svx-spin" size={18}/> Cargando revisiones…</p>:<>
+    {error?<p role="alert">{error} <Button variant="outline" onClick={()=>{setError('');setDone(0);retry(x=>x+1)}}>Reintentar</Button></p>:!items?<LoadProgress label="Cargando revisiones" done={done} total={2}/>:<>
       {rows.length!==items.length&&<p role="alert">Hay proyectos que cambiaron. Actualiza el CRM para volver a consultar las fichas.</p>}
       {!matches.length&&<p className="qr-empty">{query||owner?'Sin resultados para estos filtros.':closed?'Aún no hay revisiones cerradas.':'No quedan cotizaciones pendientes.'}</p>}
       {matches.map(r=><button className="qr-row" key={r.project_id} onClick={()=>{setActive(r.project_id);setNotice('')}}>

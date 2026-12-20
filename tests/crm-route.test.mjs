@@ -206,6 +206,13 @@ try{
   assert.equal(initial.entries.find(e=>e.id==='older-client').updatedAt,'2026-10-27T12:00:00Z');
   assert.deepEqual(initial.abandoned,[]);
   assert.equal(initial.canTrashLeads,false,'Sales cannot delete leads');
+  const progressive=()=>route.GET(new Request('https://crm.test/api/crm',{headers:{Accept:'application/x-ndjson'}}));
+  const stream=await progressive();
+  assert.match(stream.headers.get('cache-control'),/no-store/);
+  assert.match(stream.headers.get('content-type'),/application\/x-ndjson/);
+  const frames=(await stream.text()).trim().split('\n').map(line=>JSON.parse(line));
+  assert.deepEqual(frames.slice(0,-1),[1,2,3,4].map(step=>({step})));
+  assert.deepEqual(frames.at(-1).result,initial,'Streaming and JSON must return the same visible portfolio');
   const edit={client_id:id,status:'qualified',next_contact:null,expected:'2026-10-26T12:00:00Z'};
   assert.equal((await route.PUT(request('PUT',edit))).status,409);
   const closing={expected_close:'2026-11-20',lost_reason:'  Proyecto postergado  '};
@@ -339,6 +346,7 @@ try{
   assert.equal((await assignment.POST(request('POST',transfer))).status,401);
   assert.equal((await crmFollowup.PUT(request('PUT',{...edit,status:'visit'}),context)).status,401);
   assert.equal((await route.GET()).status,401);
+  assert.equal((await progressive()).status,401,'No partial events before authorization');
   assert.equal((await followup.PUT(request('PUT',{...edit,status:'visit'}),context)).status,401);
   assert.equal((await route.PUT(request('PUT',edit))).status,401);
   assert.equal((await notes.GET(new Request(`https://crm.test/api/crm/notes?client_id=${id}`))).status,401);

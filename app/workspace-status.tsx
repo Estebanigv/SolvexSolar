@@ -1,10 +1,11 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {LoadProgress} from './load-progress';
 import {ArrowRight,RotateCcw,ShieldCheck,TriangleAlert} from 'lucide-react';
 
-export function WorkspaceStatus({error,onRetry}:{error?:string;onRetry?:()=>void}){
+export function WorkspaceStatus({error,onRetry,done=0}:{done?:number;error?:string;onRetry?:()=>void}){
   const [slow,setSlow]=useState(false);
-  useEffect(()=>{setSlow(false);if(error)return;const timer=setTimeout(()=>setSlow(true),8000);return()=>clearTimeout(timer)},[error]);
+  useEffect(()=>{if(error)return;const timer=setTimeout(()=>setSlow(true),8000);return()=>clearTimeout(timer)},[error]);
   return <main className="solar-status" data-error={!!error}>
     <div className="solar-status-brand"><span>Solvex <b>Solar</b></span><span>Plataforma comercial</span></div>
     <section className="solar-status-content" aria-labelledby="solar-status-title">
@@ -26,8 +27,8 @@ export function WorkspaceStatus({error,onRetry}:{error?:string;onRetry?:()=>void
         <h1 id="solar-status-title">{error?'Retomemos tu proyecto.':'Cada proyecto empieza con energía.'}</h1>
         <p className="solar-status-description">{error||'Estamos cargando tu catálogo y la información de tu equipo.'}</p>
       </div>
-      {!error&&<><div className="solar-status-track" aria-hidden="true"><span/></div><p className="solar-status-hint">{slow?'Está tardando más de lo habitual. Puedes volver a intentarlo.':'Tu espacio estará listo en unos momentos.'}</p></>}
-      {(error||slow)&&<div className="solar-status-actions">{onRetry?<button type="button" onClick={onRetry}><RotateCcw size={16}/>Reintentar</button>:<a className="solar-status-retry" href="/"><RotateCcw size={16}/>Reintentar</a>}<a href="/acceso">Volver al acceso<ArrowRight size={15}/></a></div>}
+      {!error&&<><LoadProgress done={done} total={3} label={['Verificando acceso','Consultando catálogo','Preparando el equipo'][done]}/><p className="solar-status-hint">{slow?'Está tardando más de lo habitual. Puedes volver a intentarlo.':'Tu espacio estará listo en unos momentos.'}</p></>}
+      {(error||slow)&&<div className="solar-status-actions">{onRetry?<button type="button" onClick={()=>{setSlow(false);onRetry()}}><RotateCcw size={16}/>Reintentar</button>:<button type="button" className="solar-status-retry" onClick={()=>window.location.reload()}><RotateCcw size={16}/>Reintentar</button>}<a href="/acceso">Volver al acceso<ArrowRight size={15}/></a></div>}
     </section>
     <footer className="solar-status-footer"><ShieldCheck size={15}/><span>Espacio privado de Solvex Solar</span></footer>
   </main>;

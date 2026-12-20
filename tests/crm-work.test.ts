@@ -20,7 +20,9 @@ assert.equal(orderTasks([task,{...task,id:'urgent',priority:'high'}])[0].id,'urg
 async function verifyPagination(){
  const offsets:number[]=[];
  const source={tasks:async(_client:string|null,_status:string,offset:number)=>{offsets.push(offset);return {tasks:offset===0?Array.from({length:100},(_,i)=>({...task,id:String(i)})):[{...task,id:'last'}],total:101}}} as CrmWorkSource;
- const rows=await readAllTasks(source,null,'pending');
+ const steps:{done:number;total:number}[]=[];
+ const rows=await readAllTasks(source,null,'pending',page=>steps.push(page));
+ assert.deepEqual(steps,[{done:1,total:3},{done:2,total:3}]);
  assert.equal(rows.length,101);assert.deepEqual(offsets,[0,100]);
  await assert.rejects(readAllTasks({tasks:async()=>({tasks:[],total:1})} as unknown as CrmWorkSource,null,'pending'),/agenda cambió/);
  console.log('CRM tasks: dates, priorities, states, concurrency versions, contact tags and complete pagination passed.');

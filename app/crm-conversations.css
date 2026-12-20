@@ -14,7 +14,7 @@
 .svx-switch button{border:none;background:#f3f6f6;color:#465e65;padding:7px}
 .svx-switch button[aria-pressed=true],.svx-thread button[aria-pressed=true],.svx-compose a{background:var(--tone);color:white}
 .svx-list,.svx-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c6d7d6 transparent;flex:1;min-height:0}
-.svx-list button{width:100%;display:grid;text-align:left;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:14px;border-top:1px solid #ecf0f0}
+.svx-list button{width:100%;display:grid;text-align:left;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:14px 20px 14px 14px;border-top:1px solid #ecf0f0}
 .svx-list button:hover{background:#f6f9f9}
 .svx-list button[aria-current=true]{background:#edf6f2;box-shadow:inset 3px 0 var(--tone)}
 .svx-initials{background:#dcebea;border-radius:50%;height:36px;display:grid;place-items:center;font-size:12px;font-weight:700}

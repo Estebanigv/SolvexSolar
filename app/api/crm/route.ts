@@ -9,8 +9,18 @@ import type {ContactProfile} from '@/lib/crm-work';
 import {requireCrmClient,requireCrmMember} from '@/lib/supabase/crm-access';
 import {reviewCount} from '@/lib/supabase/crm-reviews';
 
-export async function GET(){return protectedApi(async()=>{
-  const {db,user,profile,canViewAll}=await requireCrmMember();
+import {portfolioStream,progressType,type ProgressUpdate} from '@/lib/crm-load';
+
+export async function GET(request:Request){return protectedApi(async()=>{
+  const member=await requireCrmMember();
+  if(request?.headers.get('accept')===progressType){
+    return portfolioStream(update=>protectedApi(()=>readPortfolio(member,update)),privateHeaders);
+  }
+  return readPortfolio(member);
+})}
+
+async function readPortfolio({db,user,profile,canViewAll}:Awaited<ReturnType<typeof requireCrmMember>>,update?:ProgressUpdate){
+  update?.(1);
   // Read every page, rather than silently omitting older leads or quote revisions.
   async function read<T>(table:string,columns:string,active:boolean|'abandoned'=false,projectIds?:string[]):Promise<T[]>{
     const rows:T[]=[];
@@ -31,10 +41,12 @@ export async function GET(){return protectedApi(async()=>{
     }
     throw new AccessError('La cartera supera el tamaño de esta vista. Solicita una vista paginada antes de continuar.',422);
   }
-  const [clients,quotes,leads,profiles,plans,intake,pendingQuotes,abandoned,archives,activity,initialStages]=await Promise.all([
+  const main=Promise.all([
     // RLS returns only assigned reviews and snapshots for visible, active clients.
     read<CrmClient>('clients','id,details,crm_number,created_at,updated_at,owner_id,owner:profiles!clients_owner_id_fkey(full_name,identification_color)',true),
     read<Omit<CrmQuote,'payload'>&{folio:string;total:number}>('quotes','id,client_id,project_id,created_at,sent_on,sent_channel,sent_recorded_at,email_reply_on,is_test,deleted_at,owner_id,folio:payload->>folio,total:payload->calculation->total,client:clients!inner(owner_id,deleted_at)'),
+  ]).then(result=>{update?.(2);return result});
+  const commercial=Promise.all([
     read<CrmLead>('crm_leads','client_id,status,stage_since,next_contact,expected_close,lost_reason,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<ContactProfile>('crm_contact_profiles','client_id,source,tags,priority,updated_at,client:clients!inner(owner_id,deleted_at)'),
     read<WorkPlan>('crm_logistics','opportunity_id,client_id,kind,approval,approved_on,origin,destination,drive_minutes,planned_on,installed_on,updated_at,client:clients!inner(owner_id,deleted_at)'),
@@ -45,6 +57,8 @@ export async function GET(){return protectedApi(async()=>{
     read<ClientActivity>('crm_client_activity','client_id,last_activity_at'),
     read<{project_id:string;initial_stage:CrmStage}>('crm_initial_stages','project_id,initial_stage'),
   ]);
+  const [[clients,quotes],[leads,profiles,plans,intake,pendingQuotes,abandoned,archives,activity,initialStages]]=await Promise.all([main,commercial]);
+  update?.(3);
   const activeClients=commercialClients(clients,quotes,leads,intake);
   const projectIds=[...new Set(quotes.filter(q=>!q.is_test&&!q.deleted_at).map(q=>q.project_id))];
   const followups:(Followup&{project_id:string})[]=[];
@@ -55,6 +69,7 @@ export async function GET(){return protectedApi(async()=>{
       read<Followup&{project_id:string}>('quote_followups','project_id,status,stage_since,next_contact,expected_close,lost_reason,updated_at',false,batch.slice(i*100,i*100+100))));
     followups.push(...pages.flat());
   }
+  update?.(4);
   const tracking=new Map(followups.map(f=>[f.project_id,f]));
   const commercialProfiles=new Map(profiles.map(p=>[p.client_id,p]));
   const initial=new Map(initialStages.map(row=>[row.project_id,row.initial_stage]));
@@ -66,7 +81,7 @@ export async function GET(){return protectedApi(async()=>{
     plans:plans.filter(p=>activeIds.has(p.opportunity_id)),pendingQuotes,canViewAll,
     canTrashLeads:profile.role==='admin',currentUserId:user.id,pendingIntake:intake.filter(r=>!r.client_id&&!r.resolution),
   },{headers:privateHeaders});
-})}
+}
 
 export async function PATCH(request:Request){return protectedApi(async()=>{
   checkOrigin(request);

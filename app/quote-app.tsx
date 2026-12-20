@@ -173,17 +173,23 @@ function QuoteWorkspace({initialPanel,previewSource}:QuoteAppProps){
  const updateSettings=(patch:Partial<Settings>)=>{setSettings(s=>({...s,...patch}));setConfigDirty(true);setSaved(null)};
  type WorkspaceData={products:Product[];settings:Settings;revision:number;profile?:MemberProfile;installation?:typeof defaultInstallation};
  const [attempt,setAttempt]=useState(0);
+ const [workspaceStep,setWorkspaceStep]=useState(1);
  function applyWorkspace(data:WorkspaceData){
    setProducts(data.products);setQuote(q=>{const next=reconcileQuoteProducts(q,data.products);return {...next,quantities:panelQuantities(next,data.products)}});setSettings(data.settings);setRevision(data.revision);if(data.profile)setProfile(data.profile);if(data.installation)setInstallation(data.installation);setLoaded(true);setConfigDirty(false);
  }
- function retryWorkspace(){setLoadError('');setAttempt(value=>value+1)}
+ function retryWorkspace(){setWorkspaceStep(1);setLoadError('');setAttempt(value=>value+1)}
  useEffect(()=>{
   if(isDemoDeployment||localPreview)return;
   const controller=new AbortController();
   let active=true;
   const timeout=setTimeout(()=>controller.abort(),20000);
-  void request<WorkspaceData>('/api/workspace',{signal:controller.signal})
-    .then(data=>{if(!controller.signal.aborted)applyWorkspace(data)})
+  void fetch('/api/workspace',{signal:controller.signal,cache:'no-store'})
+    .then(async response=>{
+      if(active&&response.ok)setWorkspaceStep(2);
+      const data=await response.json() as WorkspaceData&{error?:string};
+      if(!response.ok)throw Error(data.error||'No se pudo cargar el espacio de trabajo.');
+      if(active&&!controller.signal.aborted)applyWorkspace(data);
+    })
     .catch((error:Error)=>{if(active)setLoadError(controller.signal.aborted?'La carga está tardando más de lo esperado. Revisa tu conexión y vuelve a intentarlo.':error.message)})
     .finally(()=>clearTimeout(timeout));
   return()=>{active=false;clearTimeout(timeout);controller.abort()};
@@ -297,7 +303,7 @@ function QuoteWorkspace({initialPanel,previewSource}:QuoteAppProps){
  const actions=(q:SavedQuote)=><><IssuedQuotePending quote={q}/>{!isIssued(q)&&<QuoteIssuePanel quote={q} busy={busy} enabled={usesSupabase} onIssue={()=>void issueForCustomer(q)} onSelect={issue=>void goToValidation(issue,q)}/>}
  <div className="doc-actions"><Button variant="outline" disabled={busy} onClick={()=>void editProposal(q)}>Editar propuesta</Button><Button disabled={busy||!isIssued(q)} onClick={()=>download(q)}><Download/>Descargar PDF</Button><Button variant="outline" disabled={busy||!isIssued(q)} onClick={()=>{setPreview(q);setTimeout(()=>window.print(),250)}}><Printer/>Imprimir</Button><Button variant="outline" disabled={busy||!isIssued(q)} onClick={()=>setShareTarget({quote:q,whatsapp:true})}><MessageCircle/>WhatsApp</Button><Button variant="outline" disabled={busy||!isIssued(q)} onClick={openEmail} title="Abrir correo corporativo en Hostinger (nueva pestaña)"><Mail/>Correo</Button><Button variant="outline" disabled={busy||!isIssued(q)} onClick={()=>setShareTarget({quote:q,whatsapp:false})}><Share2/>Compartir archivo</Button></div></>;
 
- if(usesSupabase&&!loaded)return <WorkspaceStatus error={loadError||undefined} onRetry={retryWorkspace}/>;
+ if(usesSupabase&&!loaded)return <WorkspaceStatus done={workspaceStep} error={loadError||undefined} onRetry={retryWorkspace}/>;
  return <Tabs className="app-root" orientation="vertical" value={tab} onValueChange={value=>{setCatalogTarget(null);if(value==='crm')setCrmRequest(previous=>({area:'opportunities',token:(previous?.token??0)+1}));setTab(value)}}><SidebarProvider style={{'--sidebar-width':'248px'} as React.CSSProperties}><AppNavigation tab={tab} isAdmin={isAdmin} usesSupabase={usesSupabase||localPreview} preview={localPreview}/><SidebarInset className="app-main"><Toaster richColors position="top-center"/><AppToolbar profile={profile} preview={localPreview} status={localPreview?"Vista local de ejemplo":isDemoDeployment?"Demostración":loaded?"Espacio conectado":loadError?"Sin conexión":"Conectando…"}/><div className="workspace"><div className="screen-only">{localPreview&&<p className="crm-preview-note">Demo local con datos ficticios. Los cambios se pierden al recargar. <a href="/crm" className="underline font-semibold">Abrir CRM con datos reales</a></p>}
  {tab!=='quote'&&progressInput&&<QuoteProgressNotice customer={progressInput.customer.name} system={systemNames[progressInput.system]} stage={stageTitles[progressStep||'customer']||'Cliente y boleta'} folio={quoteInProgress?saved?.folio:undefined} recovery={!quoteInProgress} status={quoteInProgress&&!draft.candidate?draft.status:undefined} error={draft.error||(quoteInProgress&&draft.candidate?'Hay otro borrador pendiente de recuperar. Vuelve al cotizador para decidir cuál conservar.':undefined)} onResume={()=>{setTab('quote');moveStep(step);}}/>}
  {tab!=='crm'&&tab!=='logistics'&&<div className="page-heading"><div><h1>{({quote:'Prepara tu próxima propuesta',dashboard:'Resumen de gestión',guide:'Manual de uso',crm:'CRM comercial',logistics:'Logística CRM',clients:'Directorio de clientes',catalog:'Equipos y precios',history:'Tus cotizaciones',settings:'Tu empresa',members:'Usuarios del equipo',activity:'Historial de actividad',pending:'Documentación'} as Record<string,string>)[tab]}</h1><p className="heading-sub">{({quote:'Del consumo del cliente a una propuesta solar, paso a paso.',dashboard:'Actividad comercial del equipo, mes a mes.',guide:'Consulta el manual visual o encuentra una respuesta por tema.',crm:'Leads, oportunidades y próximos contactos de tu cartera solar.',logistics:'Visitas aprobadas, tiempos de traslado e instalación.',clients:'Contactos, ubicaciones y datos de cada proyecto en un solo lugar.',catalog:'Un catálogo organizado para cotizar con confianza.',history:'Cada proyecto, con sus precios y versiones a mano.',settings:'La información que representa a Solvex Solar en cada propuesta.',members:'Un equipo de administradores para gestionar cada proyecto.',activity:'Quién cambió qué, cuándo y cómo quedó.',pending:'Respaldo técnico y comercial para tus proyectos.'} as Record<string,string>)[tab]}</p></div><div className="quote-heading-actions">{(usesSupabase||localPreview)&&<WorkspacePanelButton panel={tab} onChange={setTab}/>} {tab==='quote'&&<>{usesSupabase&&!localPreview&&saved&&quoteCrmTarget(saved)&&<Button variant="outline" onClick={()=>openQuoteCrm(saved)}>Ver esta cotización en CRM</Button>}<Button variant="outline" disabled={busy||backup.busy||backup.pending||!loaded} onClick={()=>setResetOpen(true)}><Plus size={17}/>Nueva cotización</Button><Button className="heading-preview" disabled={!calculation} onClick={()=>setPreview(snapshot())}><FileText size={17}/>Vista previa<ArrowUpRight size={16}/></Button></>}</div></div>}

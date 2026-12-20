@@ -272,7 +272,7 @@
 .crm-sales .stage-stats{justify-content:space-between;min-height:30px;flex-wrap:wrap}
 .stage-stats button{display:inline-flex;gap:4px;align-items:center;padding:5px 7px;background:#fff1dc;color:#874010;border-radius:7px;font-size:12px;font-weight:700}
 .stage-stats button:hover,.stage-stats button[aria-pressed=true]{background:#8c451d;color:white}
-.crm-sales .crm-column-body{display:flex;flex-direction:column;padding:8px;gap:9px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#aac5c6 transparent}
+.crm-sales .crm-column-body{display:block;padding:8px;overflow-y:auto}
 .crm-sales .deal{flex:none;border-color:#d5e2e5;border-radius:9px;box-shadow:0 1px 2px #09334108}
 .crm-sales .deal:is(:hover,:focus-within){border-color:#6eab99;box-shadow:0 2px 6px #134a4412}
 .crm-sales .deal-body{padding:12px;cursor:grab}

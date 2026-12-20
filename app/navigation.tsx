@@ -4,6 +4,7 @@ import Image from 'next/image';
 import {FileText,Package,History,Settings,ClipboardList,ChevronRight,X,Users,ChartNoAxesCombined,BookOpen,Kanban,Truck} from 'lucide-react';
 import {TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {Sidebar,SidebarHeader,SidebarContent,SidebarTrigger,SidebarMenu,SidebarMenuItem,SidebarMenuButton,useSidebar} from '@/components/ui/sidebar';
+import {SlimScroll} from './slim-scroll';
 import './navigation.css';
 
 export function AppNavigation({tab,isAdmin=true,usesSupabase=false,preview=false}:{tab:string;isAdmin?:boolean;usesSupabase?:boolean;preview?:boolean}){
@@ -30,7 +31,8 @@ export function AppNavigation({tab,isAdmin=true,usesSupabase=false,preview=false
    <Image src="/proposal/logo-transparent-v2.png" alt="Solvex Solar" width={140} height={90} unoptimized/>
    <span>Plataforma comercial</span>
   </SidebarHeader>
-  <SidebarContent className="nav-content">
+  <SidebarContent className="nav-shell">
+   <SlimScroll className="nav-content" variant="navigation" label="Menú lateral">
    <TabsList className="side-tabs grouped-tabs" aria-label="Navegación principal">
     {groups.map(group=>({...group,items:group.items.filter(item=>!preview||['quote','crm','logistics','guide'].includes(item.id))})).filter(group=>group.items.length>0).map(group=><div className="nav-section" key={group.id} role="group" aria-labelledby={`nav-${group.id}`}>
      <div className="nav-section-heading"><h2 id={`nav-${group.id}`}>{group.name}</h2><p>{group.description}</p></div>
@@ -39,6 +41,7 @@ export function AppNavigation({tab,isAdmin=true,usesSupabase=false,preview=false
      </SidebarMenuItem>)}</SidebarMenu>
     </div>)}
    </TabsList>
+   </SlimScroll>
   </SidebarContent>
  </Sidebar>
 }

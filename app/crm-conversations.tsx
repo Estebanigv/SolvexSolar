@@ -1,4 +1,6 @@
 'use client';
+import {LoadProgress} from './load-progress';
+import {SlimScroll} from './slim-scroll';
 
 import {useEffect,useRef,useState} from 'react';
 import Image from 'next/image';
@@ -23,13 +25,14 @@ const shortFormat=format({day:'numeric',month:'short'});
 const day=(date:string)=>dayFormat.format(new Date(date));
 const clean=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
-async function readAll<T,>(client:string,signal:AbortSignal,review:boolean){
+async function readAll<T,>(client:string,signal:AbortSignal,review:boolean,progress:(done:number)=>void){
   const items:T[]=[];
   for(;;){
     const params=new URLSearchParams({offset:String(items.length)});
     if(client)params.set(review?'review':'client',client);
     const response=await fetch('/api/crm/conversations?'+params,{cache:'no-store',signal});
     if(!response.ok)throw Error();
+    if(!items.length)progress(2);
     const page:T[]=await response.json();
     items.push(...page);
     if(page.length<200)return items;
@@ -37,7 +40,7 @@ async function readAll<T,>(client:string,signal:AbortSignal,review:boolean){
 }
 function useArchive<T>(client:string,enabled:boolean,review=false){
   const [state,setState]=useState<{items?:T[];error?:boolean}>({});
-  const [attempt,retry]=useState(0);
+  const [attempt,retry]=useState(0),[done,setDone]=useState(1);
   useEffect(()=>{
     if(!enabled)return;
     const controller=new AbortController();
@@ -45,7 +48,7 @@ function useArchive<T>(client:string,enabled:boolean,review=false){
     function refresh(){
       if(busy||controller.signal.aborted)return;
       busy=true;
-      readAll<T>(client,controller.signal,review).then(items=>{
+      readAll<T>(client,controller.signal,review,step=>{if(!controller.signal.aborted)setDone(step)}).then(items=>{
         if(!controller.signal.aborted)setState(prev=>JSON.stringify(prev.items)===JSON.stringify(items)?prev:{items});
     }).catch(()=>{if(!controller.signal.aborted)setState({error:true})}).finally(()=>{busy=false});
     }
@@ -53,10 +56,10 @@ function useArchive<T>(client:string,enabled:boolean,review=false){
     const timer=setInterval(()=>{if(!document.hidden)refresh()},45000);
     return ()=>{clearInterval(timer);controller.abort()};
   },[client,enabled,attempt,review]);
-  return {...state,again:()=>{setState({});retry(n=>n+1)}};
+  return {...state,done,again:()=>{setDone(1);setState({});retry(n=>n+1)}};
 }
-function Loading({error,again}:{error?:boolean;again:()=>void}){
-  return <div className="svx-blank" role="status">{error?<><strong>No se pudo abrir el historial.</strong><button onClick={again}>Volver a intentar</button></>:<span className="svx-loading"><LoaderCircle size={20} className="svx-spin"/> Cargando conversaciones…</span>}</div>;
+function Loading({error,again,done}:{done:number;error?:boolean;again:()=>void}){
+  return <div className="svx-blank" role="status">{error?<><strong>No se pudo abrir el historial.</strong><button onClick={again}>Volver a intentar</button></>:<LoadProgress done={done} total={3} label={done===1?'Buscando conversaciones':'Reuniendo mensajes'}/>}</div>;
 }
 const PdfPreview=dynamic(()=>import('./bill-pdf-preview'),{ssr:false,loading:()=> <p role="status">Cargando visor…</p>});
 function FilePreview({url,name,photo}:{url:string;name:string;photo:boolean}){
@@ -146,7 +149,7 @@ type ThreadProps=({entry:CrmEntry;review?:never}|{entry?:never;review:ReviewSour
 };
 function Thread({entry,review,archive,onOpen,onBack}:ThreadProps){
   const {name,phone}=entry?entry.client.details:review.customer;
-  const {items,error,again}=useArchive<Message>(entry?entry.client.id:review.id,archive,!!review&&!review.linked);
+  const {items,error,again,done}=useArchive<Message>(entry?entry.client.id:review.id,archive,!!review&&!review.linked);
   const [draft,setDraft]=useState('');
   const [query,setQuery]=useState('');
   const [showSearch,setShowSearch]=useState(false);
@@ -181,7 +184,7 @@ function Thread({entry,review,archive,onOpen,onBack}:ThreadProps){
       })}
     </div>}
     <div className="svx-log" ref={scroll}>
-      {!messages?<Loading error={error} again={again}/>:!messages.length?<div className="svx-blank"><MessageCircle/>{data?.length?'Sin coincidencias.':'Esta ficha aún no tiene mensajes importados.'}</div>:messages.map((m,i)=><div key={m.id}>
+      {!messages?<Loading done={done} error={error} again={again}/>:!messages.length?<div className="svx-blank"><MessageCircle/>{data?.length?'Sin coincidencias.':'Esta ficha aún no tiene mensajes importados.'}</div>:messages.map((m,i)=><div key={m.id}>
         {(!i||day(messages[i-1].sent_at)!==day(m.sent_at))&&<div className="svx-day">{day(m.sent_at)}</div>}
         <article className={m.outgoing?'svx-bubble svx-out':'svx-bubble'}>
           {m.ad_ref&&<em>Meta Ads · Anuncio {m.ad_ref}</em>}
@@ -198,7 +201,7 @@ function Thread({entry,review,archive,onOpen,onBack}:ThreadProps){
   </section>;
 }
 export function Conversations({entries,archive,onOpen}:{entries:CrmEntry[];archive:boolean;onOpen:(entry:CrmEntry)=>void}){
-  const {items,error,again}=useArchive<Row>('',archive);
+  const {items,error,again,done}=useArchive<Row>('',archive);
   const [filter,setFilter]=useState('all');
   const [query,setQuery]=useState('');
   const [selected,setSelected]=useState('');
@@ -208,7 +211,7 @@ export function Conversations({entries,archive,onOpen}:{entries:CrmEntry[];archi
     if(!current||current.updatedAt<e.updatedAt)contacts.set(e.client.id,e);
   }
   const rows=archive?items:[...contacts.values()].map((e):Row=>({client_id:e.client.id,sent_at:e.updatedAt,outgoing:false,preview:sample[2],attachment:null,messages:3,audios:0}));
-  if(!rows)return <Loading error={error} again={again}/>;
+  if(!rows)return <Loading done={done} error={error} again={again}/>;
   const list=rows.flatMap(row=>{
     const e=contacts.get(row.client_id);
     if(!e||filter==='audio'&&!row.audios||filter==='incoming'&&row.outgoing)return [];
@@ -224,7 +227,7 @@ export function Conversations({entries,archive,onOpen}:{entries:CrmEntry[];archi
       <div className="svx-title"><strong>Conversaciones</strong><span>{list.length}</span></div>
       <label><Search size={16}/><input type="search" aria-label="Buscar conversaciones" placeholder="Nombre, teléfono o último mensaje" value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <div className="svx-switch">{[['all','Todas'],['incoming','Cliente escribió al final'],['audio','Audios']].map(([id,text])=><button key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{text}</button>)}</div>
-      <div className="svx-list">{list.map(({row,e})=>{
+      <SlimScroll className="svx-list" variant="inbox" label="Lista de conversaciones">{list.map(({row,e})=>{
         const {name}=e.client.details;
         return <button key={e.client.id} aria-current={active?.row===row?'true':undefined} onClick={()=>setSelected(e.client.id)}>
           <span className="svx-initials">{name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}</span>
@@ -232,7 +235,7 @@ export function Conversations({entries,archive,onOpen}:{entries:CrmEntry[];archi
           <small>{row.messages} {row.messages===1?'mensaje':'mensajes'}{row.audios?' · '+row.audios+' de voz':''}</small></span>
           <span className="svx-ref"><time>{shortFormat.format(new Date(row.sent_at))}</time><br/>{clientRef(e.client.crm_number)}</span>
         </button>;
-      })}{!list.length&&<div className="svx-blank">Sin conversaciones para este filtro.</div>}</div>
+      })}{!list.length&&<div className="svx-blank">Sin conversaciones para este filtro.</div>}</SlimScroll>
     </aside>
     {active?<Conversation key={active.e.client.id} entry={active.e} archive={archive} onOpen={onOpen} onBack={()=>setSelected('')}/>:<div className="svx-blank"><Inbox/>No hay mensajes para mostrar.</div>}
   </div>;

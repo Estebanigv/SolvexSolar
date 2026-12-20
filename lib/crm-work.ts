@@ -24,10 +24,11 @@ export type CrmWorkSource={
  updateTask:(values:z.infer<typeof taskUpdateSchema>)=>Promise<{task:CrmTask}>;
  saveContact:(values:z.infer<typeof contactProfileSchema>)=>Promise<{profile:ContactProfile}>;
 };
-export async function readAllTasks(source:CrmWorkSource,clientId:string|null,status:CrmTask['status']|'all'){
+export async function readAllTasks(source:CrmWorkSource,clientId:string|null,status:CrmTask['status']|'all',progress?:(page:{done:number;total:number})=>void){
  const rows:CrmTask[]=[];
  for(let offset=0;offset<20000;offset+=100){
   const result=await source.tasks(clientId,status,offset);rows.push(...result.tasks);
+  progress?.({done:offset/100+1,total:Math.max(offset/100+1,Math.ceil(result.total/100))+1});
   if(offset+result.tasks.length>=result.total)return orderTasks(rows);
   if(!result.tasks.length)throw Error('La agenda cambió mientras se cargaba. Actualiza para consultar todas las tareas.');
  }

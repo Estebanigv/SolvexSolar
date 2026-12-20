@@ -2,6 +2,7 @@
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {DropdownMenu as Menu} from 'radix-ui';
 import {Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
+import {SlimScroll} from './slim-scroll';
 import {CrmOwnerBadge} from './crm-ownership';
 import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
 import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -194,7 +195,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
        </button>}
       </div>
      </header>
-     <div className="crm-column-body" tabIndex={rows.length>2?0:undefined} aria-label={label}>{shown.map(entry=>{
+     <SlimScroll className="crm-column-body" variant="stage" label={label} tabIndex={rows.length?0:-1}>{shown.map(entry=>{
       const contact=entry.client.details,solar=entry.intake?.[0],ref=entry.folio||clientRef(entry.client.crm_number)||'Lead';
       const source=channelOf(entry);
       return <article key={entry.id} className="deal" data-overdue={!!entry.nextContact&&entry.nextContact<today&&!!attentionReason(entry,today)}>
@@ -218,7 +219,7 @@ export function DealBoard({entries,today,stages,busy,select,start,drop,quote,dis
         {entry.kind==='lead'&&quote&&entry.stage!=='rejected'&&<button disabled={busy||disabled} title={disabled?'Guarda tu borrador antes de cotizar':'Cotizar'} aria-label={'Cotizar para '+contact.name} onClick={()=>quote(entry)}><Plus size={15}/>Cotizar</button>}
        </footer>
       </article>
-     })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</div>
+     })}{!rows.length&&<div className="crm-column-empty">Sin oportunidades</div>}</SlimScroll>
     </section>
    })}
   </div>
