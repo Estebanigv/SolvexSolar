@@ -1,0 +1,45 @@
+.roof-dialog[role=dialog]{width:min(1120px,96vw);max-width:96vw;max-height:94dvh;display:flex;flex-direction:column;padding:0;gap:0;overflow:hidden;color:#103948;background:#fff;font-size:15px;line-height:1.45;border-radius:16px}
+.roof-annex{break-before:page;background:#fff;margin:18px auto;padding:4%;max-width:1120px;color:#113947}
+.roof-annex strong{font-size:22px}
+.roof-annex img{display:block;max-width:100%;width:auto;height:auto;max-height:65vh;margin:14px auto}
+.roof-dialog header{padding:18px 46px 16px 22px;border-bottom:1px solid #d6e3e7}
+.roof-dialog header h2{font-weight:800;font-size:22px;line-height:1.3;margin:0 0 5px}
+.roof-dialog header p,.roof-dialog small{font-size:14px;color:#476773}
+.roof-work{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#82aaa9 transparent}
+.roof-work aside{padding:20px;display:flex;flex-direction:column;gap:13px}
+.roof-stage{padding:18px;background:#edf4f5;display:flex;gap:10px;flex-direction:column;text-align:center;align-self:start;position:sticky;top:0}
+.roof-display{height:min(50dvh,526px);display:flex;align-items:center;justify-content:center;background:#dfebee;border-radius:12px;overflow:hidden}
+.roof-display>div{max-width:325px;padding:12px;color:#446875}
+.roof-display svg{margin:0 auto;color:#147360}
+.roof-display h3{font-size:21px;font-weight:750;margin:14px 0 5px}
+.roof-display canvas,.roof-display img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+.roof-display canvas{cursor:move;touch-action:none}
+.roof-dialog button:not([data-slot="dialog-close"]),.roof-dialog .roof-file{border:1px solid #c4dadc;background:white;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:9px 12px;font-size:14px;font-weight:700;min-height:42px}
+.roof-dialog .roof-file{position:relative;border:1px dashed #167263;color:#086453;background:#f4fbf8;overflow:hidden}
+.roof-file:focus-within{outline:2px solid #0c705d}
+.roof-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.roof-dialog .roof-link{align-self:center;color:#075c50}
+.roof-dialog .roof-save:not([data-slot]),.roof-dialog .roof-tabs button[aria-pressed=true]{background:#086553;color:white;border-color:#086553}
+.roof-dialog button:disabled{opacity:.5;cursor:default}
+.roof-tabs{display:flex;gap:6px}
+.roof-tabs button{flex:1 0 auto}
+.roof-dialog .roof-range{display:grid;grid-template-columns:1fr auto;font-size:14px;font-weight:600;gap:6px}
+.roof-dialog .roof-range input{grid-column:1/-1;accent-color:#08715d;width:100%;cursor:pointer}
+.roof-dialog .roof-check{display:flex;align-items:flex-start;gap:10px;background:#eef7f1;padding:12px;border-radius:9px;font-size:14px}
+.roof-check input{width:19px;height:19px;flex-shrink:0;accent-color:#086553}
+.roof-dialog summary{cursor:pointer;font-size:14px;font-weight:700;margin-bottom:6px}
+.roof-dialog footer{display:flex;gap:10px;align-items:center;padding:14px 20px;border-top:1px solid #d6e3e7}
+.roof-dialog footer span{margin-right:auto;font-size:14px}
+.roof-dialog [role=alert]{color:#a53114;font-size:14px}
+@media(max-width:760px){
+ .roof-work{display:block}
+ .roof-stage{padding:10px;position:relative}
+ .roof-display{height:min(34dvh,315px)}
+ .roof-work aside{padding:14px}
+ .roof-dialog footer{padding:10px;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+ .roof-dialog footer span{flex:1 1 100%}
+ .roof-dialog header{padding:12px 40px 10px 14px}
+ .roof-dialog header h2{font-size:18px}
+ .roof-dialog .roof-tabs button{padding:8px}
+ .roof-dialog .roof-range input{min-height:24px}
+}

@@ -11,7 +11,7 @@ export const responseInput=z.object({
  comment:z.string().trim().max(500).optional()
 }).strict();
 export type MailInfo={folio:string;expires:string;total:number;partial:boolean;decision:'accepted'|'declined'|null;previous?:string|null;sentAt?:string|null};
-export type MailPreview={html:string;montageHtml?:string;subject:string;recipient:string;previous:string|null;sentAt:string|null};
+export type MailPreview={html:string;montageRevision?:string|null;montageAvailable?:boolean;subject:string;recipient:string;previous:string|null;sentAt:string|null};
 export function recipient(q:SavedQuote,trial=false){
  if(!isIssued(q)||((q.isTest||q.input.isTest)&&!(trial&&q.isTest&&q.input.isTest)))return null;
  const parsed=z.string().email().max(254).safeParse(q.input.customer.email?.trim());

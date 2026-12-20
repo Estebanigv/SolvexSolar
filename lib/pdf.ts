@@ -1,3 +1,4 @@
+import {appendMontage} from './montage-pdf';
 import {atlasPdf} from './atlas-pdf';
 import {usesAtlasProposal} from './proposal-layout';
 import {documentFolio,documentTitle} from './quote-issuance';
@@ -9,7 +10,7 @@ import type {SavedQuote} from './quote';
 import {money,systemNames} from './quote';
 import {publishedProjection,customerProjectionAssumptions,savingsBillComparison} from './projection';
 
-type ProposalPhotos={roof?:ArrayBuffer;home?:ArrayBuffer};
+type ProposalPhotos={roof?:ArrayBuffer;home?:ArrayBuffer;montage?:Uint8Array};
 export async function quotePdf(q:SavedQuote,logoBytes?:ArrayBuffer,photos:ProposalPhotos={}){
  if(usesAtlasProposal(q))return atlasPdf(q,logoBytes,photos);
  q={...q,settings:customerDocumentSettings(q.input,q.settings)};
@@ -161,6 +162,7 @@ export async function quotePdf(q:SavedQuote,logoBytes?:ArrayBuffer,photos:Propos
  let contactTop=y-51;
  for(const item of contactLines)contactTop-=block(item.text,M,contactTop,CW,10,item.bold,item.bold?lime:white)+6;
  y-=contactHeight+18;text('Las fotografías son referenciales y no representan la instalación cotizada. No se incluyen estimaciones de ahorro, generación o retorno sin parámetros técnicos validados.',8);
- const pages=pdf.getPages();pages.forEach((p,i)=>{page=p;line(42);draw(q.settings.name+' · '+sections[i],M,27,8,false,muted);right(`${documentFolio(q)} · ${i+1} / ${pages.length}`,R,27,8,false,muted)});
+ if(photos.montage)await appendMontage(pdf,q,photos.montage);
+ const pages=pdf.getPages();pages.slice(0,sections.length).forEach((p,i)=>{page=p;line(42);draw(q.settings.name+' · '+sections[i],M,27,8,false,muted);right(`${documentFolio(q)} · ${i+1} / ${pages.length}`,R,27,8,false,muted)});
  return new Uint8Array(await pdf.save());
 }

@@ -1,10 +1,11 @@
+import {appendMontage} from './montage-pdf';
 import {documentFolio} from './quote-issuance';
 import {PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,setGraphicsState} from 'pdf-lib';
 import {proposalCanvases,canvasSize} from './proposal-canvas';
 import {resolveProposalStyle} from './proposal-style';
 import type {SavedQuote} from './quote';
 
-export async function atlasPdf(q:SavedQuote,logoBytes?:ArrayBuffer,photos:{roof?:ArrayBuffer}={}){
+export async function atlasPdf(q:SavedQuote,logoBytes?:ArrayBuffer,photos:{roof?:ArrayBuffer;montage?:Uint8Array}={}){
  const pdf=await PDFDocument.create();pdf.setTitle([documentFolio(q),q.settings.name].filter(Boolean).join(' - '));pdf.setAuthor(q.settings.name);
  const family=resolveProposalStyle(q.input.proposalContent?.style).font;
  const fonts={
@@ -41,5 +42,6 @@ export async function atlasPdf(q:SavedQuote,logoBytes?:ArrayBuffer,photos:{roof?
    page.pushOperators(popGraphicsState());
   }
  }
+ if(photos.montage)await appendMontage(pdf,q,photos.montage);
  return new Uint8Array(await pdf.save());
 }

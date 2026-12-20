@@ -6,6 +6,7 @@ import {Input} from '@/components/ui/input';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {isIssued} from '@/lib/quote-issuance';
 
+import {savedMontage} from '@/lib/quote-attachment';
 import {whatsappUrl} from '@/lib/document-share';
 import type {SavedQuote} from '@/lib/quote';
 
@@ -13,11 +14,14 @@ export function DocumentShare({quote,whatsapp,onClose}:{quote:SavedQuote;whatsap
   const [prepared,setPrepared]=useState<{file:File;url:string;native:boolean}|null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[sharing,setSharing]=useState(false),[retry,setRetry]=useState(0),[phone,setPhone]=useState(quote.input.customer.phone);
   const [downloadRequested,setDownloadRequested]=useState(false);
   useEffect(()=>{
-    let active=true,url='';const controller=new AbortController();setPrepared(null);setError('');setStatus('');setDownloadRequested(false);
+    let active=true,url='';const controller=new AbortController();
     void (async()=>{try{
+      await Promise.resolve();
+      if(!active)return;
+      setPrepared(null);setError('');setStatus('');setDownloadRequested(false);
       const [{quotePdf},logo,roof]=await Promise.all([import('@/lib/pdf'),fetch('/proposal/logo-transparent-v2.png',{signal:controller.signal}),fetch('/proposal/solar-roof.jpg',{signal:controller.signal})]);
       if(!logo.ok||!roof.ok)throw new Error('No se pudieron cargar los recursos de la propuesta.');
-      const bytes=await quotePdf(quote,await logo.arrayBuffer(),{roof:await roof.arrayBuffer()});
+      const bytes=await quotePdf(quote,await logo.arrayBuffer(),{roof:await roof.arrayBuffer(),montage:await savedMontage(quote,controller.signal)});
       if(!active)return;
       const file=new File([bytes as BlobPart],`${quote.folio}.pdf`,{type:'application/pdf'});
       url=URL.createObjectURL(file);let native=false;
