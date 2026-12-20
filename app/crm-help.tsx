@@ -23,6 +23,11 @@ const guide:Record<string,Topic[]>={
    'El punto de cada tarjeta indica los días sin gestión. Verde va de 0 a '+(WAIT_DAYS-1)+' días, amarillo de '+WAIT_DAYS+' a '+(STALE_DAYS-1)+' y rojo desde '+STALE_DAYS+'. El gris indica que se cerró la oportunidad.',
    'Pulsa «Rojo» para ver esos casos o «Hoy y vencidos» para ver los contactos que ya debes hacer.'
   ]},
+  {question:'¿Cómo combino la vista de cartera y el semáforo?',steps:[
+   'En «Vista» elige qué oportunidades quieres revisar, por ejemplo «Requiere atención».',
+   'En «Semáforo» pulsa «Rojo» para ver solo las oportunidades de esa vista que llevan más tiempo sin gestión. La marca indica el color elegido.',
+   'Pulsa «Todos los colores» para quitar solo el filtro de color. Para volver a la vista inicial, pulsa «Limpiar filtros».'
+  ]},
   {question:'¿Cómo veo las demás etapas o recupero una tarjeta que no encuentro?',steps:[
    'Usa «Ir a etapa» o las flechas para recorrer las columnas. En el celular, toca el nombre de la etapa entre las flechas.',
    'Pulsa «Limpiar filtros» si aparece. Revisa también el responsable seleccionado, si tienes acceso a varias carteras.',
@@ -100,7 +105,7 @@ export function CrmHelp<T extends string>({area,sections,canArchive,onNavigate}:
      <DialogTitle>¿Qué quieres hacer?</DialogTitle>
      <DialogDescription>Estás en {sections.find(([id])=>id===area)?.[1]}. Elige una pregunta para ver los pasos.</DialogDescription>
     </DialogHeader>
-    <label><Search size={19}/><input type="search" aria-label="Buscar en la ayuda" placeholder="Busca por tema, por ejemplo, WhatsApp" value={search} onChange={event=>setSearch(event.target.value)}/></label>
+    <label><Search size={19}/><input type="search" aria-label="Buscar en la ayuda" placeholder="Buscar en la ayuda" value={search} onChange={event=>setSearch(event.target.value)}/></label>
     <div className="help-topics" key={search}>
      {topics.map(({id,label,question,steps})=><details key={question}>
       <summary><span><small>{label}</small>{question}</span><ChevronDown size={18}/></summary>

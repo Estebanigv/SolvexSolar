@@ -7,6 +7,7 @@ export function CrmSmartViews({entries,value,today,onChange}:{entries:CrmEntry[]
  const more=(Object.keys(smartViews) as SmartView[]).filter(id=>!main.includes(id));
  const count=(id:SmartView)=>entries.filter(e=>matchesSmartView(e,id,today)).length;
  return <>
+ <span className="crm-view-label">Vista</span>
  <select className="mobile-smart" aria-label="Vista de seguimiento" value={value} onChange={event=>onChange(event.target.value as SmartView)}>
   {[...main,...more].map(id=><option key={id} value={id}>{smartViews[id]} ({count(id)})</option>)}
  </select>

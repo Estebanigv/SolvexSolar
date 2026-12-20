@@ -1,7 +1,7 @@
 'use client';
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {DropdownMenu as Menu} from 'radix-ui';
-import {Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
+import {Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
 import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
 import {STALE_DAYS,WAIT_DAYS,attentionReason,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
@@ -23,7 +23,7 @@ export function ContactLinks({entry,compact=false}:{entry:CrmEntry;compact?:bool
  </div>
 }
 const signalOptions=[
- {key:'all',label:'Todos',range:''},
+ {key:'all',label:'Todos los colores',range:''},
  {key:'green',label:'Verde',range:`0–${WAIT_DAYS-1} días`},
  {key:'yellow',label:'Amarillo',range:`${WAIT_DAYS}–${STALE_DAYS-1} días`},
  {key:'red',label:'Rojo',range:`${STALE_DAYS}+ días`},
@@ -35,10 +35,11 @@ export function PipelineLegend({groups,signal,onSignal,loading}:{
 }){
  return <div className="pipeline-legend">
   <div className="signal-filters" role="group" aria-label="Filtrar por semáforo de gestión">
-   <span>Sin gestión</span>
+   <span>Semáforo</span>
    {signalOptions.map(({key,label,range})=>
     <button key={key} type="button" data-signal={key} title={range?label+' · '+range+' sin gestión':label} aria-pressed={signal===key}
      onClick={()=>onSignal(signal===key?'all':key)}>
+     {signal===key&&<Check size={15} strokeWidth={3} aria-hidden="true"/>}
      {label}{range&&<span> {range}</span>} <strong>{loading?'—':groups[key].length}</strong>
     </button>
    )}
