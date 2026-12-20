@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useLayoutEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
 import {CircleHelp,ChevronDown,Search,ArrowRight} from 'lucide-react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {WAIT_DAYS,STALE_DAYS} from '@/lib/crm-pipeline';
@@ -82,6 +82,52 @@ const guide:Record<string,Topic[]>={
  ]}]
 };
 
+function HelpTopics({children}:{children:ReactNode}){
+ const viewport=useRef<HTMLDivElement>(null);
+ const thumb=useRef<HTMLDivElement>(null);
+ const grabOffset=useRef(0);
+
+ useLayoutEffect(()=>{
+  const list=viewport.current!,handle=thumb.current!;
+  function sync(){
+   const limit=list.scrollHeight-list.clientHeight;
+   handle.hidden=limit<=0;
+   if(limit<=0)return;
+   const progress=Math.min(1,Math.max(0,list.scrollTop/limit));
+   handle.style.transform='translateY('+progress*(list.clientHeight-handle.offsetHeight)+'px)';
+  }
+  const observer=new ResizeObserver(sync);
+  observer.observe(list);
+  observer.observe(list.firstElementChild!);
+  list.addEventListener('scroll',sync);
+  sync();
+  return ()=>{observer.disconnect();list.removeEventListener('scroll',sync)};
+ },[]);
+
+ function drag(event:PointerEvent<HTMLDivElement>){
+  const handle=event.currentTarget,list=viewport.current!;
+  if(!handle.hasPointerCapture(event.pointerId))return;
+  const travel=list.clientHeight-handle.offsetHeight;
+  if(travel<=0)return;
+  const top=event.clientY-list.getBoundingClientRect().top-grabOffset.current;
+  list.scrollTop=top/travel*(list.scrollHeight-list.clientHeight);
+ }
+ return <div className="help-scroll">
+  <div ref={viewport} className="help-topics" role="region" aria-label="Preguntas de ayuda" tabIndex={0}>
+   <div>{children}</div>
+  </div>
+  <div ref={thumb} className="help-thumb" aria-hidden="true" hidden
+   onPointerDown={event=>{
+    if(event.button!==0||!event.isPrimary)return;
+    grabOffset.current=event.clientY-event.currentTarget.getBoundingClientRect().top;
+    event.currentTarget.setPointerCapture(event.pointerId);
+   }}
+   onPointerMove={drag}
+   onWheel={event=>{viewport.current!.scrollTop+=event.deltaY}}
+  />
+ </div>
+}
+
 function normalize(text:string){
  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 }
@@ -106,14 +152,14 @@ export function CrmHelp<T extends string>({area,sections,canArchive,onNavigate}:
      <DialogDescription>Estás en {sections.find(([id])=>id===area)?.[1]}. Elige una pregunta para ver los pasos.</DialogDescription>
     </DialogHeader>
     <label><Search size={19}/><input type="search" aria-label="Buscar en la ayuda" placeholder="Buscar en la ayuda" value={search} onChange={event=>setSearch(event.target.value)}/></label>
-    <div className="help-topics" key={search}>
+    <HelpTopics key={search}>
      {topics.map(({id,label,question,steps})=><details key={question}>
       <summary><span><small>{label}</small>{question}</span><ChevronDown size={18}/></summary>
       <ol>{steps.map(step=><li key={step}>{step}</li>)}</ol>
       {id!==area&&<button onClick={()=>{setOpen(false);onNavigate(id)}}>Ir a {label}<ArrowRight size={16}/></button>}
      </details>)}
      {!topics.length&&<p role="status">No encontramos ese tema. Prueba con «etapa», «tarea» o «contacto».</p>}
-    </div>
+    </HelpTopics>
    </DialogContent>
   </Dialog>
  </>

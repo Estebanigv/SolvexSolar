@@ -158,20 +158,28 @@
 .crm-help-dialog>label{display:flex;flex-direction:row;margin:0;align-items:center;border:1px solid #b6ced3;border-radius:10px;gap:10px;padding:0 14px;color:#43636e}
 .crm-help-dialog>label:focus-within{border-color:#14735d;box-shadow:0 0 0 3px #14735d20}
 .crm-help-dialog input[type=search]{min-width:0;width:100%;height:46px;padding:0;border:0;font-size:16px;outline:none;box-shadow:none!important;background:transparent;color:#0a3743}
+.help-scroll{position:relative;min-height:0;display:flex;flex-direction:column}
 .help-topics{
- overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-gutter:stable;
- padding-right:clamp(6px,1.6vw,16px);scroll-padding-block:8px;overflow-wrap:anywhere
+ overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:none;
+ padding-right:18px;scroll-padding-block:8px;overflow-wrap:anywhere
 }
-.help-topics::-webkit-scrollbar{width:12px}
-.help-topics::-webkit-scrollbar-button{display:none}
-.help-topics::-webkit-scrollbar-track{background:#edf4f3;border-radius:12px}
-.help-topics::-webkit-scrollbar-thumb{background:#62918c;border:2px solid #edf4f3;border-radius:12px;min-height:42px}
-.help-topics::-webkit-scrollbar-thumb:hover{background:#226e60}
-.help-topics::-webkit-scrollbar-thumb:active{background:#104f45}
-@supports not selector(::-webkit-scrollbar){
- .help-topics{scrollbar-color:#62918c #edf4f3;scrollbar-width:thin}
+.help-topics::-webkit-scrollbar{display:none}
+/* La zona para arrastrar es más ancha que el indicador. */
+.help-thumb{
+ position:absolute;top:0;right:-8px;width:24px;height:min(44px,30%);
+ touch-action:none;user-select:none;cursor:grab
 }
-.help-topics :is(summary,button):focus-visible{outline:2px solid #14735d;outline-offset:-2px}
+.help-thumb::before{
+ content:"";position:absolute;inset:0 10px;border-radius:6px;background:#638e89
+}
+.help-thumb:hover::before,.help-thumb:active::before{inset-inline:9px;background:#226e60}
+.help-thumb:active{cursor:grabbing}
+@media(forced-colors:active){
+ .help-thumb{display:none}
+ .help-topics{scrollbar-width:auto;padding-right:6px}
+ .help-topics::-webkit-scrollbar{display:block}
+}
+.help-topics:focus-visible,.help-topics :is(summary,button):focus-visible{outline:2px solid #14735d;outline-offset:-2px}
 .help-topics summary:hover{background:#f3f8f7}
 @media(max-height:500px){
  .crm-help-dialog{max-height:calc(100dvh - 16px);gap:8px;padding:12px 16px!important}
