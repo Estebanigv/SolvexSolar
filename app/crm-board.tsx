@@ -3,7 +3,7 @@ import {useRef,useState,useEffect,useMemo} from 'react';
 import {DropdownMenu as Menu} from 'radix-ui';
 import {ArrowUp,Check,Ellipsis,CalendarClock,MessagesSquare,NotebookPen,ListChecks,PanelRightOpen,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Mail,MapPin,MessageCircle,Phone,Plus,Archive,TriangleAlert} from 'lucide-react';
 import {CrmOwnerBadge} from './crm-ownership';
-import {activitySignal,contactIndicator,type SignalFilter} from '@/lib/crm-views';
+import {activitySignal,contactIndicator,dealDate,type SignalFilter} from '@/lib/crm-views';
 import {STALE_DAYS,WAIT_DAYS,attentionReason,pendingFollowup,clientRef,daysBetween,shortDate,quoteTimestamp} from '@/lib/crm-pipeline';
 import {crmStages,type CrmEntry,type CrmStage} from '@/lib/crm';
 import {channelOf,investment} from '@/lib/crm-intake';
@@ -86,7 +86,7 @@ function FollowButton({entry,today,busy,openAction}:Pick<Props,'today'|'busy'|'o
  </button>
 }
 export function DealAge({entry,today}:{entry:CrmEntry;today:string}){
- const date=entry.lastQuotedAt??entry.client.created_at;
+ const date=dealDate(entry);
  if(!date)return null;
  const age=daysBetween(chileDate(date),today);
  return <time className="deal-age" title={quoteTimestamp(date)} dateTime={date}><Clock3 size={13}/><span>{entry.kind==='lead'?'Ingreso':'Cotización'} {age<=0?'hoy':age===1?'ayer':'hace '+age+' días'}</span></time>

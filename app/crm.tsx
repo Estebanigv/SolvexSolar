@@ -117,7 +117,10 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const [originFilter,setOriginFilter]=useState(''),[priorityFilter,setPriorityFilter]=useState(''),[statusFilter,setStatusFilter]=useState('all');
   const [search,setSearch]=useState(''),[view,setView]=useState<'board'|'list'|'pending'>('board');
   const [contactSearch,setContactSearch]=useState('');
-  const [smartView,setSmartView]=useState<SmartView>('all'),[sort,setSort]=useState<CrmSort>('attention');
+  const [smartView,setSmartView]=useState<SmartView>('all'),[selectedSort,setSelectedSort]=useState<CrmSort|null>(null);
+  const defaultSort=view==='board'?'newest':'attention';
+  const sort=selectedSort??defaultSort;
+  function setSort(next:CrmSort){setSelectedSort(next===defaultSort?null:next)}
   const [signal,setSignal]=useState<SignalFilter>('all');
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [summaryOpen,setSummaryOpen]=useState(false);
@@ -241,14 +244,14 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
   const visibleStages=useMemo(()=>Object.entries(crmStages).filter(([stage])=>
     (!hideEmpty&&statusFilter==='all'&&signal==='all'&&smartView==='all'&&!search.trim())||filtered.some(e=>e.stage===stage)),
     [filtered,hideEmpty,statusFilter,signal,smartView,search]);
-  function resetFilters(){setSearch('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(false);setSort('attention')}
+  function resetFilters(){setSearch('');setOriginFilter('');setPriorityFilter('');setStatusFilter('all');setKind('all');setSignal('all');setSmartView('all');setHideEmpty(false);setSelectedSort(null)}
   const activeFilters=[
     {name:originFilter&&contactSources[originFilter as keyof typeof contactSources],remove:()=>setOriginFilter('')},
     {name:priorityFilter&&'Prioridad '+priorities[priorityFilter as keyof typeof priorities].toLowerCase(),remove:()=>setPriorityFilter('')},
     {name:statusFilter==='open'?'Abiertas':statusFilter==='accepted'?'Ganadas':statusFilter==='rejected'?'Perdidas':'',remove:()=>setStatusFilter('all')},
     {name:kind==='lead'?'Solo leads':kind==='project'?'Solo proyectos':'',remove:()=>setKind('all')},
     {name:view==='board'&&hideEmpty&&'Etapas con oportunidades',remove:()=>setHideEmpty(false)},
-    {name:sort!=='attention'&&crmSorts[sort],remove:()=>setSort('attention')},
+    {name:sort!==defaultSort&&crmSorts[sort],remove:()=>setSelectedSort(null)},
   ].filter(item=>item.name);
   const extraCount=activeFilters.length;
   const hasFilters=!!search||!!extraCount||smartView!=='all'||signal!=='all';
@@ -374,7 +377,7 @@ export function CrmWorkspace({dataSource=source,onQuote,onPreview,onChange,quote
     </button>
     <div id="portfolio-totals" data-open={summaryOpen} className="deal-summary" aria-label="Indicadores de cartera por responsable, búsqueda, tipo, origen y prioridad">
      <button title="Ver oportunidades abiertas" aria-pressed={statusFilter==='open'} onClick={()=>showMetric(statusFilter==='open'?'all':'open')}><TrendingUp/><span>Abiertas</span><strong>{firstLoad?'—':active.length}</strong></button>
-     <button title="Ordenar por mayor monto en cada etapa o en la lista" aria-pressed={sort==='value'} onClick={()=>setSort(sort==='value'?'attention':'value')}><Wallet/><span>Valor en gestión</span><strong>{firstLoad?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></button>
+     <button title="Ordenar por mayor monto en cada etapa o en la lista" aria-pressed={sort==='value'} onClick={()=>setSort(sort==='value'?defaultSort:'value')}><Wallet/><span>Valor en gestión</span><strong>{firstLoad?'—':money(active.reduce((sum,e)=>sum+(e.amount??0),0))}</strong></button>
      <button title="Ver oportunidades ganadas" aria-pressed={statusFilter==='accepted'} onClick={()=>showMetric(statusFilter==='accepted'?'all':'accepted')}><Trophy/><span>Ganadas</span><strong>{firstLoad?'—':scope.filter(e=>e.stage==='accepted').length}</strong></button>
      <button title="Ver contactos pendientes hasta hoy" aria-pressed={smartView==='due'} onClick={()=>showMetric('all',smartView==='due'?'all':'due')}><CalendarDays/><span>Hoy y vencidos</span><strong>{firstLoad?'—':pending.length}</strong></button>
     </div>

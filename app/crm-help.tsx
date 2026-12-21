@@ -14,6 +14,10 @@ const guide:Record<string,Topic[]>={
    'Si es nuevo, pulsa «Nuevo lead». Un lead es una persona interesada en una propuesta solar.',
    'Abre la tarjeta del cliente para revisar sus datos, cotizar o registrar el próximo contacto.'
   ]},
+  {question:'¿Cómo se ordenan las tarjetas de cada columna?',steps:[
+   'Las más recientes aparecen arriba. El tablero usa la fecha de ingreso del lead o la fecha de la última cotización del proyecto.',
+   'En «Filtros» abre «Ordenar». Elige «Últimos cambios» para ver primero las gestiones recientes o «Más recientes primero» para volver al orden inicial del tablero.'
+  ]},
   {question:'¿A quién debo contactar primero?',steps:[
    'En Oportunidades, elige «Pendientes» junto a «Tablero» y «Lista». Se mantienen tu búsqueda y tus filtros. Pulsa «Limpiar filtros» para revisar toda la cartera seleccionada.',
    'Empieza por «Vencidos» y «Para hoy». Cada oportunidad aparece una sola vez. Pulsa el nombre para ver la ficha o el título del grupo para plegarlo.',

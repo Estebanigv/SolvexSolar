@@ -4,7 +4,7 @@ import {chileDate} from './quote-history';
 
 export const smartViews={all:'Toda la cartera',attention:'Requiere atención',due:'Hoy y vencidos',overdue:'Vencidos',unplanned:'Sin próximo contacto',closing:'Cierre este mes',stale:`Sin gestión en ${STALE_DAYS} días`} as const;
 export type SmartView=keyof typeof smartViews;
-export const crmSorts={attention:'Prioridad de atención',recent:'Últimos cambios',value:'Mayor monto',closing:'Fecha de cierre'} as const;
+export const crmSorts={newest:'Más recientes primero',attention:'Prioridad de atención',recent:'Últimos cambios',value:'Mayor monto',closing:'Fecha de cierre'} as const;
 export type CrmSort=keyof typeof crmSorts;
 export const followupLabels={
  response:'Respuestas por revisar',overdue:'Vencidos',today:'Para hoy',email:'Correo sin respuesta',quote:'Envío por verificar',unplanned:'Sin fecha de contacto'
@@ -57,7 +57,12 @@ export function contactIndicator(entry:CrmEntry,today:string){
  if(days===0)return {tone:'today',label:'Contactar hoy'};
  return {tone:'upcoming',label:`Próximo contacto · ${entry.nextContact.split('-').reverse().join('/')}`};
 }
+export function dealDate(entry:CrmEntry){
+ return entry.lastQuotedAt??entry.client.created_at;
+}
+const dealTime=(entry:CrmEntry)=>Date.parse(dealDate(entry)??'')||0;
 export function sortCrmEntries(entries:CrmEntry[],sort:CrmSort,today:string){
+ if(sort==='newest')return [...entries].sort((a,b)=>dealTime(b)-dealTime(a)||(b.client.crm_number??0)-(a.client.crm_number??0)||a.id.localeCompare(b.id));
  const priority={high:0,normal:1,low:2};
  const urgency=(e:CrmEntry)=>closedCrmEntry(e)?4:attentionReason(e,today)?0:!e.nextContact?1:2;
  const date=(s:string|null|undefined)=>s||'9999-12-31';
